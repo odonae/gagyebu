@@ -94,6 +94,7 @@
   function parseRows(text, now = new Date()) {
     const list = listRows(text, now), total = text.split('\n').some((l) => TOTALWORD.test(l) && !/과세|면세|부가/.test(l));
     const paper = new Set((text.match(RECEIPT) || []).map((x) => x.replace(/\s/g, '').slice(0, 2))).size, money = list.rows.filter((r) => r.amount || r.zero || r.raw).length;
+    const app = paper < 2 && dayRows(text, now); if (app && app.rows.length) return { kind: 'list', days: true, rows: app.rows, auto: true, totals: app.totals };
     if (list.dated >= 2 || (paper < 2 && ((list.heads >= 1 && money) || (list.timed >= 2 && money >= 2)))) return { kind: 'list', rows: list.rows, auto: true, totals: list.totals };
     const sms = /발신|누적|잔액|결제\s?완료/.test(text), rows = sms ? [] : itemRows(text);
     // 영수증의 표시가 없고 이름과 금액만 이어지면, 날짜가 앞 사진에 있는 목록의 뒷부분이다
@@ -115,7 +116,7 @@
     // 순서를 지키면서 금액이나 내용이 맞는 줄끼리 짝짓고, 한쪽에만 있는 줄도 확인할 내역으로 남긴다.
     const hangul = (s) => (s.match(/[가-힣]/g) || []).length, tag = (s) => s.match(/^\d+-\d+\./)?.[0];
     const score = (r, o) => {
-      if (!sameDay(r.date, o.date)) return 0;
+      if (!sameDay(r.date, o.date) || (r.time && o.time && r.time !== o.time)) return 0;
       const close = tag(r.memo) && tag(r.memo) === tag(o.memo) ? 2 : !alike(r.memo, o.memo) ? 0 : hangul(r.memo) && hangul(o.memo) ? 2 : 0.5;
       return (r.amount && r.amount === o.amount ? 3 : 0) + close;
     };
@@ -127,7 +128,7 @@
       const better = !!tag(q.memo) !== !!tag(p.memo) ? !!tag(q.memo) : hangul(q.memo) !== hangul(p.memo) ? hangul(q.memo) > hangul(p.memo) : hangul(p.memo) && /[A-Za-z]/.test(q.memo) && !/[A-Za-z]/.test(p.memo);
       let memo = better ? q.memo : p.memo;
       if (/AIA/.test(p.memo + q.memo)) memo = memo.replace(/(?:4시|41|4|시)\^?(?=보험)/, 'AIA');
-      out.push({ ...p, memo, date: p.date || q.date || null, type: p.type || q.type || null, cat0: hangul(p.cat0 || '') ? p.cat0 : q.cat0 || p.cat0, pay: p.pay || q.pay || '', amount, zero, raw: amount || zero ? '' : p.raw || q.raw || '', unsure: !zero && (!p.amount || q.amount !== amount), alt: p.amount && q.amount && q.amount !== amount ? q.amount : 0 });
+      out.push({ ...p, memo, date: p.date || q.date || null, type: p.type || q.type || null, cat0: hangul(p.cat0 || '') ? p.cat0 : q.cat0 || p.cat0, pay: p.pay || q.pay || '', amount, zero, raw: amount || zero ? '' : p.raw || q.raw || '', unsure: !zero && (!p.amount || q.amount !== amount || !!p.shaky), alt: p.amount && q.amount && q.amount !== amount ? q.amount : 0 });
     };
     let i = 0, j = 0;
     while (i < n && j < m) {
@@ -159,13 +160,132 @@
     return all;
   }
 
+  // 날짜 줄 아래에 "시각 결제수단 내용 금액"이 이어지는 가계부·은행 앱 화면.
+  // 시각으로 시작하는 줄만 내역이다. 날짜 줄의 금액은 그날 합계이고, 나머지(달 합계, 메뉴, 광고)는 모두 버린다.
+  const DAYHEAD = /^[^\d가-힣A-Za-z]*(20\d\d)\s?[.,\-/]\s?(\d{1,2})\s?[.,\-/]\s?(\d{1,2})(?!\d)/, CLOCK = /^[^\d가-힣A-Za-z]*(\d{1,2}):(\d{2})/;
+  const moveDay = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const PAYWORD = /현금|이체|카드|페이$|[체카]$|^[가-힣A-Z]{2,4}\([^)]{0,4}\)$/;
+  const payKind = (s) => (/현금/.test(s) ? 'cash' : /이체/.test(s) ? 'bank' : PAYWORD.test(s) ? 'card' : '');
+  function dayRows(text, now) {
+    const lines = text.split('\n').map((l) => l.trim()).filter(Boolean), timed = lines.filter((l) => CLOCK.test(l) && /[가-힣]{2}/.test(l)).length;
+    const heads = lines.filter((l) => DAYHEAD.test(l)).length;
+    if (timed < 2 && !(timed && heads)) return null;
+    // 날짜를 다른 모양으로 적은 목록은 listRows가 맡는다
+    if (!heads && lines.some((l) => !CLOCK.test(l) && /^\D{0,3}\d{1,2}\s?(?:월\s?\d{1,2}\s?일|[./-]\s?\d{1,2}\s?\(?[월화수목금토일])/.test(l))) return null;
+    // 줄 앞의 "12-30"을 "12:30"으로 잘못 읽은 목록은 시각이 아니라 날짜다
+    if (!heads && lines.some((l) => /^[^\d가-힣A-Za-z]{0,3}\d{1,2}-\d{1,2}[\s_、]+\S/.test(l))) return null;
+    const rows = [], totals = []; let day = null, lastHead = null, open = null;
+    for (const l of lines) {
+      const h = l.match(DAYHEAD), t = !h && l.match(CLOCK);
+      if (h) {
+        let d = new Date(+h[1], h[2] - 1, +h[3]); const w = l.slice(h[0].length).match(/^[^가-힣\d]{0,4}([월화수목금토일])(?=\)|\s|$)/);
+        const good = (x) => x && x - now < 62 * 864e5 && now - x < 2 * 366 * 864e5, fits = (x) => !w || '일월화수목금토'[x.getDay()] === w[1];
+        if (d.getMonth() !== h[2] - 1) d = null;
+        // 요일과 맞지 않으면 숫자를 잘못 읽은 것이다. 앞 날짜의 바로 다음이나 전날이면 그 날짜로 본다
+        if (!good(d) || !fits(d)) d = lastHead ? [moveDay(lastHead, -1), moveDay(lastHead, 1)].find((x) => w && fits(x)) || null : null;
+        if (open) open.closed = true;
+        const a = [...l.slice(h[0].length).matchAll(MONEY)].pop(); open = null;
+        day = d; if (d) { lastHead = d; totals.push(open = { date: d, amount: a ? +a[1].replace(/\D/g, '') : 0, closed: false }); }
+        continue;
+      }
+      if (!t) { if (rows.length && /\d{4}|\d[.,]\d{3}/.test(l) && lines.slice(lines.indexOf(l) + 1).some((x) => CLOCK.test(x))) day = null; continue; }
+      const rest = l.slice(t[0].length).replace(/^[?_\s.,、。·]+/, ' ').trim();
+      let hit = [...rest.matchAll(MONEY)][0], at = hit?.index, amount = hit ? +hit[1].replace(/\D/g, '') : 0;
+      if (!hit) { const k = rest.match(/(?:[₩￦\\]|(?<![A-Za-z])[Ww])\s?(\d{2,3})$/) || rest.match(/\s(\d{2,3})\s?원$/); if (k && +k[1]) { hit = k; at = k.index; amount = +k[1]; } }
+      const zero = !hit && /(?:[₩￦\\]|(?<![A-Za-z])[Ww])\s?[0Oo]$|\s0\s?원$/.test(rest); let raw = '';
+      if (zero) at = rest.search(/\S*\s?[0Oo]\s?원?$/);
+      // 버튼이나 광고에 가려 금액이 일부만 보이는 줄. 금액을 비워 두고 다른 사진이나 그날 합계로 채운다
+      if (!hit && !zero) { const k = rest.match(/\s{3,}(?!.*\s{3,})(?!.*[가-힣]{2}).*$|\s(?:\S*\d\S*[.,]?\s?)?\d{2,3}$/); if (k) { at = k.index; raw = k[0].replace(/\D/g, ''); } }
+      const head = (at === undefined ? rest : rest.slice(0, at)).trimEnd().replace(/(\s{2,})(?:[^\s\d]{1,2}|[₩￦\\W]?\d[₩￦\\W]?)$/, '$1').replace(/[₩￦\\W+\-−–\s]+$/, '');
+      rows.push({ date: day, dated: !!day, time: t[1].padStart(2, '0') + ':' + t[2], head, amount, zero, raw, shaky: !!hit && /[.,]\s/.test(hit[1]), type: hit ? signOf(rest, at) : null, cat0: '', pay: '' });
+    }
+    // 시각 다음 칸이 줄마다 결제 수단이면, 글자를 잘못 읽은 줄도 그 칸을 내용에서 뗀다
+    const cut = (s) => { const m = s.match(/^[^가-힣A-Za-z0-9]*(\S+?)[\s_、。.|]+(?=\S*[가-힣A-Za-z0-9])(.+)$/); return m && [m[1].replace(/^[^가-힣A-Za-z0-9]+/, ''), m[2]]; };
+    const cuts = rows.map((r) => cut(r.head)), pays = cuts.filter((c) => c && PAYWORD.test(c[0])).length, column = pays >= 2 ? pays >= rows.length * .4 && cuts.filter(Boolean).length >= rows.length * .7 : false;
+    for (const [i, r] of rows.entries()) {
+      const c = cuts[i]; let m = r.head; delete r.head;
+      if (c && (column || PAYWORD.test(c[0]))) { r.pay = payKind(c[0]); m = c[1]; }
+      const tag = m.match(/(\d{1,2}-\d{1,2})[^\s가-힣A-Za-z0-9]{1,3}(?=\S)/); if (tag) m = `${tag[1]}.${m.slice(tag.index + tag[0].length)}`;
+      r.memo = nameOf(m.replace(/[_、。，|]+/g, ' ')).replace(/([가-힣])\s(?=[가-힣]$)/g, '$1').replace(/(?:4시|41|4|시)\^(?=보험)/, 'AIA').slice(0, 40);
+    }
+    return { rows: rows.filter((r) => /[가-힣A-Za-z]/.test(r.memo) || r.amount), totals };
+  }
+
+  // 순서를 지키면서 점수가 가장 높게 두 목록의 줄을 짝짓는다 -> [[i, j], [i, -1], [-1, j], ...]
+  function align(a, b, score) {
+    const n = a.length, m = b.length, T = Array.from({ length: n + 1 }, () => new Float64Array(m + 1)), out = [];
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) { const v = score(a[i], b[j]); T[i][j] = Math.max(T[i + 1][j], T[i][j + 1], v ? v + T[i + 1][j + 1] : 0); }
+    let i = 0, j = 0;
+    while (i < n && j < m) { const v = score(a[i], b[j]); if (v && T[i][j] === v + T[i + 1][j + 1]) out.push([i++, j++]); else if (T[i][j] === T[i + 1][j]) out.push([i++, -1]); else out.push([-1, j++]); }
+    while (i < n) out.push([i++, -1]); while (j < m) out.push([-1, j++]);
+    return out;
+  }
+  // 다른 사진에 찍힌 같은 줄인지. 시각, 내용, 금액을 함께 본다
+  const twin = (a, b) => {
+    if (a.time !== b.time || !alike(a.memo, b.memo)) return 0;
+    const exact = plain(a.memo) === plain(b.memo) ? 1 : 0;
+    if (a.zero || b.zero) return (a.zero && b.zero) || !a.amount === !b.amount ? 3 + exact : 0;
+    if (a.amount && a.amount === b.amount) return 4 + exact;
+    return !a.amount || !b.amount || a.alt === b.amount || b.alt === a.amount || a.unsure || b.unsure ? 1 + exact : 0;
+  };
+  // 화면을 나눠 찍은 사진들을 날짜별로 합친다. 순서가 섞이거나 여러 번 겹쳐 찍혀도 된다.
+  // photos: [{rows, totals}] -> {rows(겹친 줄은 over), totals(날짜마다 하나), folded(항목이 안 보이는 날)}
+  function mergeDays(photos, iso, prev = null) {
+    const P = photos.map((p) => ({ totals: p.totals || [], rows: p.rows.map((r) => ({ ...r })) })), key = (r) => iso(r.date);
+    // 맨 위가 잘려 날짜가 없는 줄: 같은 줄이 날짜와 함께 찍힌 다른 사진에서 날짜를 찾는다
+    const top = (p) => { const k = p.rows.findIndex((r) => r.date); return k < 0 ? p.rows : p.rows.slice(0, k); };
+    for (let again = true; again;) {
+      again = false;
+      for (const p of P) {
+        const un = top(p); if (!un.length) continue;
+        let best = null;
+        for (const o of P) if (o !== p) for (const d of new Set(o.rows.filter((r) => r.date).map(key))) {
+          const day = o.rows.filter((r) => r.date && key(r) === d), pair = align(un, day, twin).filter(([i, j]) => i >= 0 && j >= 0), n = pair.filter(([i, j]) => twin(un[i], day[j]) >= 3).length;
+          const edge = pair.length && ((pair[0][0] === 0 && pair[pair.length - 1][1] === day.length - 1) || (pair[0][1] === 0 && pair[pair.length - 1][0] === un.length - 1));
+          if (n && (edge || n * 2 >= un.length) && (!best || n > best.n)) best = { n, date: day[0].date };
+        }
+        if (best) { un.forEach((r) => { r.date = best.date; }); again = true; }
+      }
+    }
+    let before = prev;
+    for (const p of P) {
+      const un = top(p), next = p.totals[0]?.date;
+      if (un.length) { const d = before && (!next || before > next) ? before : next ? moveDay(next, 1) : null; if (d) un.forEach((r) => { r.date = d; r.guess = true; }); }
+      for (let i = 1; i < p.rows.length; i++) if (!p.rows[i].date && p.rows[i - 1].date) { p.rows[i].date = p.rows[i - 1].date; p.rows[i].guess = true; }
+      before = p.rows[p.rows.length - 1]?.date || before;
+    }
+    const out = [], days = new Map(), loose = [];
+    for (const p of P) { const mine = new Map(); for (const r of p.rows) r.date ? (mine.get(key(r)) || mine.set(key(r), []).get(key(r))).push(r) : loose.push(r); for (const [d, rs] of mine) (days.get(d) || days.set(d, []).get(d)).push(rs); }
+    const totals = [], folded = [], T = P.flatMap((p) => p.totals);
+    for (const d of [...new Set([...days.keys(), ...T.map((t) => iso(t.date))])].sort().reverse()) {
+      // 줄이 많은 사진을 바탕으로 합친다
+      const sets = (days.get(d) || []).sort((a, b) => b.length - a.length); let base = (sets[0] || []).map((r) => ({ r, again: [] }));
+      for (const s of sets.slice(1)) base = align(base.map((x) => x.r), s, twin).map(([i, j]) => {
+        if (i < 0) return { r: s[j], again: [] }; if (j < 0) return base[i];
+        const a = base[i].r, b = s[j], sure = (x) => (x.zero ? 1 : !x.amount ? 0 : x.unsure ? 2 : 3), keep = sure(b) > sure(a) ? { ...b } : { ...a }, rest = keep.amount === a.amount ? b : a;
+        keep.date = a.date; keep.guess = a.guess && b.guess; keep.pay = keep.pay || rest.pay; if (!a.guess || !b.guess) keep.guess = false;
+        // 두 사진에서 같은 금액이 나오면 맞게 읽은 것이다
+        if (a.amount && a.amount === b.amount) { keep.unsure = false; keep.alt = 0; }
+        if (/[A-Za-z]/.test(keep.memo) && !/[A-Za-z]/.test(rest.memo) && /[가-힣]{2}/.test(rest.memo)) keep.memo = rest.memo;
+        return { r: keep, again: [...base[i].again, b] };
+      });
+      const rows = base.map((x) => x.r), seen = T.filter((t) => iso(t.date) === d), cand = seen.map((t) => t.amount).filter(Boolean), date = seen[0]?.date || rows[0]?.date;
+      const sum = () => rows.reduce((s, r) => s + r.amount, 0), most = [...new Set(cand)].sort((a, b) => cand.filter((x) => x === b).length - cand.filter((x) => x === a).length)[0];
+      const amount = cand.find((x) => x === sum()) || most;
+      if (amount && rows.length) { const t = { date, amount, closed: seen.some((x) => x.closed) }; reconcile(rows, [t], iso); totals.push(t); }
+      if (amount && !rows.length) folded.push({ date, amount });
+      for (const x of base) { out.push(x.r); for (const b of x.again) out.push({ ...b, memo: x.r.memo, date: x.r.date, amount: x.r.amount, zero: x.r.zero, unsure: false, alt: 0, guess: false, over: true }); }
+    }
+    return { rows: [...out, ...loose], totals, folded };
+  }
+
   // 목록 위에 적힌 그날 합계로 검산한다. 못 읽은 금액이 하나이거나 두 번 읽은 값이 달랐던 곳이 하나이면 합계로 바로잡는다.
   function reconcile(rows, totals, iso) {
     const within = (small, big) => { let i = 0; for (const c of big) if (c === small[i]) i++; return i === small.length; };
     for (const t of totals || []) {
       const day = rows.filter((r) => r.date && iso(r.date) === iso(t.date) && !r.over), gap = () => t.amount - day.reduce((s, r) => s + r.amount, 0), g = gap();
       const blank = day.filter((r) => !r.amount && !r.zero);
-      if (blank.length === 1 && g > 0 && blank[0].raw && within(String(g), blank[0].raw)) blank[0].amount = g;
+      if (blank.length === 1 && g > 0 && (t.closed || (blank[0].raw && within(String(g), blank[0].raw)))) blank[0].amount = g;
       else if (!blank.length && g) { const fix = day.filter((r) => r.alt && r.alt - r.amount === g); if (fix.length === 1) [fix[0].amount, fix[0].alt] = [fix[0].alt, fix[0].amount]; }
       if (day.length && !gap()) day.forEach((r) => { r.unsure = false; r.alt = 0; });
     }
@@ -176,6 +296,11 @@
   // 앞 사진과 이어서 겹친 줄은 dup(체크 끔). 같은 사진 묶음에 비슷한 건이 하나 있을 뿐이면
   // 하루에 두 번 산 것일 수 있어 near(체크는 두고 알려 줌)로 한다.
   function markSaved(rows, savedOn, iso) {
+    if (rows.some((r) => r.time)) {
+      const used = new Set(), todo = rows.filter((r) => r.amount && r.date && !r.over);
+      for (const same of [(r, e) => plain(r.memo) === plain(e.m), (r, e) => alike(r.memo, e.m)]) for (const r of todo) { if (r.dup) continue; const e = savedOn(iso(r.date)).find((x) => !used.has(x) && !used.has(x.id) && x.a === r.amount && same(r, x)); if (e) { r.dup = true; used.add(e.id || e); } }
+      return rows;
+    }
     const mine = rows.filter((r) => r.amount && r.date && !r.over), S = [];
     for (const d of new Set(mine.map((r) => iso(r.date)))) S.push(...savedOn(d).map((e) => ({ ...e, d: e.d || d })));
     S.sort((x, y) => (y.at || 0) - (x.at || 0));
@@ -193,6 +318,22 @@
     return rows;
   }
 
+  // 이미 기록한 내역 중 지울 만한 것: 날짜, 금액, 내용이 같은 내역의 두 번째부터와 합계가 들어간 것
+  function findDups(all) {
+    const es = [...all].sort((a, b) => (a.at || 0) - (b.at || 0)), out = [], gone = new Set();
+    const isTotal = (m) => /^20\d\d\s?[년.]\s?\d{1,2}\s?[월.]|^\(?[월화수목금토일]\)$/.test((m || '').trim());
+    for (const e of es) if (isTotal(e.m)) { gone.add(e.id); out.push({ e, why: '합계가 내역으로 들어간 것으로 보입니다' }); }
+    const kept = [];
+    for (const e of es) {
+      if (gone.has(e.id)) continue;
+      const a = plain(e.m), same = kept.some((k) => { const b = plain(k.m); return k.d === e.d && k.t === e.t && k.a === e.a && (a === b || (a && b && (a.endsWith(b) || b.endsWith(a)))); });
+      if (same) { gone.add(e.id); out.push({ e, why: '같은 내역이 한 건 더 있습니다' }); } else kept.push(e);
+    }
+    // 그날 다른 내역을 모두 더한 금액과 같으면 합계일 수 있다
+    for (const e of kept) { const o = kept.filter((k) => k !== e && k.d === e.d && k.t === e.t); if (o.length >= 3 && o.reduce((s, k) => s + k.a, 0) === e.a) out.push({ e, why: '그날 다른 내역의 합계와 금액이 같습니다' }); }
+    return out.sort((x, y) => y.e.d.localeCompare(x.e.d));
+  }
+
   // 목록에 대고 하는 말을 반영한다. rows: [{on,t,a,d,c,m,cat0}] -> {rows, done:[바뀐 내용]}
   function listNote(text, rows, G, now = new Date()) {
     rows = rows.map((r) => ({ ...r })); const done = [], flat = (s) => s.replace(/[\s\d]/g, '');
@@ -200,7 +341,8 @@
     const lcs = (a, b) => { let n = 0; for (let i = 0; i < a.length; i++) while (i + n < a.length && b.includes(a.slice(i, i + n + 1))) n++; return n; };
     const touched = new Set();
     for (const part of text.replace(/(빼고|제외하고|이고|하고)(?=\s|$)/g, '$1,').split(/[,.\n]+/)) {
-      const s = flat(part); if (!s) continue;
+      const s = flat(part); if (!s || !rows.length) continue;
+      if (/중복|겹[치친쳐]|똑같은|이미\s?(?:있|기록|입력|저장)/.test(part) && /빼|제외|제거|삭제|지워|지우|지운|없애|정리/.test(part)) { const n = rows.filter((r) => r.over || r.dup).length; rows = rows.filter((r) => !r.over && !r.dup); done.push(n ? `중복 ${n}건 지우기` : '중복된 내역이 없습니다'); continue; }
       let hit = null, what = '';
       let setDate = null; const to2 = part.match(/(?:날짜[는를가]?\s?(?:모두\s?|다\s?|전부\s?)?)?(\d{1,2}\s?월\s?\d{1,2}\s?일|오늘|어제|그제|그저께)\s?(?:자로|날짜로|로|으로)(?=\s|$|해|바)/);
       if (to2) { const n = { 오늘: 0, 어제: 1, 그제: 2, 그저께: 2 }[to2[1]]; setDate = n === undefined ? findDate(to2[1], now) : new Date(now.getFullYear(), now.getMonth(), now.getDate() - n); }
@@ -274,5 +416,5 @@
       cancelled: /승인취소|취소승인|결제취소|환불|거래취소/.test(t),
     };
   }
-  Object.assign(root, { parseReceipt, parseRows, crossCheck, joinPhotos, reconcile, markSaved, listNote });
+  Object.assign(root, { parseReceipt, parseRows, crossCheck, joinPhotos, mergeDays, findDups, reconcile, markSaved, listNote });
 })(typeof window === 'undefined' ? module.exports : window);

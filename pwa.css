@@ -22,3 +22,5 @@
 #maker span{display:block}
 .pics.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.pics .full{grid-column:1/-1}.day2{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:15px}.day2 input{flex:1}
 .on2{width:100%;margin-bottom:12px}
+.dup2{width:100%;min-height:48px;margin-bottom:8px;border-color:var(--spend);color:var(--spend);font-weight:700}.tools{display:flex;gap:8px;flex-wrap:wrap}.tools #find{flex:1;min-width:150px}#dups .dl{margin:12px 0}#dups label{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}#dups label input{width:22px;height:22px;flex:none}#dups label span{flex:1;min-width:0;overflow-wrap:anywhere}#dups small{display:block;color:var(--mute);font-size:14px}#dups .acts{position:sticky;bottom:-20px;background:var(--bg);padding:12px 0 20px;margin:0 0 -20px}
+#many .pics.lots{grid-template-columns:repeat(5,1fr);gap:6px}#many .pics.lots img{max-height:72px}#many .pics.lots img.full{max-height:none;grid-column:1/-1}

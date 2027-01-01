@@ -215,6 +215,7 @@ const lock=()=>{for(const i of['add','out','inb'])$(i).disabled=!store};
 function drawPreview(){
   const r=parseText($('text').value),has=$('text').value.trim();
   $('help').hidden=!!has;
+  if(window.gagyebuAsk?.($('text').value)){$('preview').innerHTML='<p class="hint">기록을 누르면 중복된 내역을 찾아 보여 줍니다. 확인하고 지울 수 있습니다.</p>';return []}
   r.forEach((e,i)=>{const o=over[i]||{};if(o.t){e.type=o.t;e.cat=catOf(e.type,e.src)}e.p=e.type==='spend'?o.p??e.pay:'';e.g=e.type==='save'?o.g??goalOf(e):''});
   $('preview').innerHTML=!has?'':!r.length?'<p class="hint">금액을 함께 써 주세요. 예: 커피 4500원</p>':r.map((e,i)=>`<div class="card"><p><b>${won(e.amount)}</b><span class="when">${dayName(e.date)}${ago(e.date)}</span></p><p><span>${e.type?esc(e.cat)+(e.memo?', '+esc(e.memo):''):'어디에 넣을지 골라 주세요'}</span></p><div class="seg">${segs(e.type,i)}</div>${e.type==='spend'?`<label class="pick">결제 수단<select id="pp${i}" data-k="p" data-i="${i}">${opts(PAY,e.p)}</select></label>`:e.type==='save'&&goals().length?`<label class="pick">저축 목표<select id="pg${i}" data-k="g" data-i="${i}">${opts(goalNames(),e.g)}</select></label>`:''}</div>`).join('');
   return r;
@@ -263,9 +264,10 @@ const change=(e,from)=>{const k=e.d.slice(0,7),p={[k]:{[e.id]:body(e)}};if(from&
 const remove=e=>write({[e.d.slice(0,7)]:{[e.id]:null}});
 
 $('say').onsubmit=async ev=>{ev.preventDefault();if(!store||busy)return;
+  if(window.gagyebuAsk?.($('text').value,1)){$('text').value='';over=[];drawPreview();return}
   const r=drawPreview();if(!r.length)return;
   if(r.some(e=>!e.type)){$('preview').querySelector('.seg:not(:has([aria-pressed=true])) button')?.focus();return}
-  const es=r.map((e,i)=>({id:newId(),t:e.type,a:e.amount,d:e.date,c:e.cat,m:e.memo,p:e.p,g:e.g,at:Date.now()-i})),p={};
+  const t0=Date.now(),es=r.map((e,i)=>({id:newId(),t:e.type,a:e.amount,d:e.date,c:e.cat,m:e.memo,p:e.p,g:e.g,at:t0-i})),p={};
   for(const e of es)(p[e.d.slice(0,7)]??={})[e.id]=body(e);
   busy=true;$('add').disabled=true;
   try{await write(p);$('text').value='';over=[];month=periodOf(es[0].d);drawPreview();draw();
@@ -296,6 +298,9 @@ window.gagyebuAdd=async list=>{if(!store)return false;const t0=Date.now(),es=lis
   for(const e of es)(p[e.d.slice(0,7)]??={})[e.id]=body(e);
   try{await write(p)}catch(x){fail(x);return false}
   month=es.map(e=>periodOf(e.d)).sort().pop();draw();toast(`${es.length}건을 기록했습니다${overNote(es)}`,async()=>{for(const e of es)await remove(e)});return true};
+window.gagyebuAll=()=>all();
+window.gagyebuRemove=async es=>{if(!store)return false;const p={},b={};for(const e of es){const k=e.d.slice(0,7);(p[k]??={})[e.id]=null;(b[k]??={})[e.id]=body(e)}
+  try{await write(p)}catch(x){fail(x);return false}draw();toast(`${es.length}건을 지웠습니다`,()=>write(b));return true};
 window.gagyebuOn=d=>all().filter(e=>e.d===d);
 window.gagyebuSame=(d,a)=>all().find(e=>e.d===d&&e.a===a);
 $('etype').onclick=e=>{const b=e.target.closest('[data-t]');if(b&&b.dataset.t!==etype){etype=b.dataset.t;drawEdit(catOf(etype,$('ememo').value))}};
