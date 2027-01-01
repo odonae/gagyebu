@@ -284,7 +284,7 @@
   // 다른 가계부의 즐겨찾기 화면 캡처로 지출 즐겨찾기를 채운다. 사진은 휴대폰 안에서만 읽는다
   {
     const b = Object.assign(document.createElement('button'), { type: 'button', id: 'fvscan', className: 'wide', textContent: '캡처 사진에서 가져오기' }), f = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', multiple: true, hidden: true, id: 'fvphoto' }), p = Object.assign(document.createElement('p'), { id: 'fvmsg', className: 'sub', hidden: true }); p.setAttribute('role', 'status');
-    document.querySelector('#favd .fvhead').before(b, f, p); let run = 0, w = null; const tell = (s) => { p.textContent = s; p.hidden = !s; }, end = () => { w?.terminate().catch(() => {}); w = null; b.disabled = false; };
+    $('fvalll').before(b, f, p); let run = 0, w = null; const tell = (s) => { p.textContent = s; p.hidden = !s; }, end = () => { w?.terminate().catch(() => {}); w = null; b.disabled = false; };
     $('favd').addEventListener('close', () => { run++; end(); tell(''); });
     b.onclick = () => f.click();
     f.onchange = async () => {
@@ -306,7 +306,7 @@
         }
         if (all.length) gagyebuFavs(all);
         const chk = all.filter((r) => r.check).length;
-        tell((all.length ? `${all.length}건을 찾았습니다. 사진과 비교해 이름과 금액을 확인한 뒤 저장하세요. 필요 없는 줄은 비우면 됩니다.${chk ? ` 금액이 확실하지 않은 ${chk}건은 빨간 테두리로 표시했습니다.` : ''}` : '사진에서 이름과 금액을 찾지 못했습니다. 즐겨찾기 목록이 보이는 화면을 캡처해 주세요.') + (failed ? ` 사진 ${failed}장은 읽지 못했습니다.` : ''));
+        tell((all.length ? `${all.length}건을 찾았습니다. 사진과 비교해 이름과 금액을 확인한 뒤 저장하세요. 지울 줄은 왼쪽을 체크하세요.${chk ? ` 금액이 확실하지 않은 ${chk}건은 빨간 테두리로 표시했습니다.` : ''}` : '사진에서 이름과 금액을 찾지 못했습니다. 즐겨찾기 목록이 보이는 화면을 캡처해 주세요.') + (failed ? ` 사진 ${failed}장은 읽지 못했습니다.` : ''));
       } catch { if (mine === run) tell(navigator.onLine === false ? '처음 한 번은 인터넷이 필요합니다. 연결한 뒤 다시 해 주세요.' : '사진을 읽지 못했습니다. 잠시 뒤 다시 해 주세요.'); }
       finally { if (mine === run) end(); }
     };
