@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rich 가계부</title>
+<title>말로 쓰는 Rich 가계부</title>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fafcf8,#141a16);--ink:light-dark(#24332b,#e2ece5);--top:light-dark(#cfe8d2,#22382b);--mute:light-dark(#5a6a60,#a0b0a5);--line:light-dark(#dbe6dc,#2e3a32);--box:light-dark(#fffffe,#1c241f);--spend:light-dark(#b23f2e,#f0988a);--save:light-dark(#2c5fa8,#9dbdf0);--income:light-dark(#24332b,#e2ece5);--bspend:light-dark(#c4604f,#d06f5f);--bsave:light-dark(#4676b8,#6a95d6);--btn:light-dark(#2f6b4a,#a5d3b0);--btnink:light-dark(#ffffff,#16241b);--topmute:light-dark(#41594b,#b4c8ba)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -92,7 +92,7 @@ dialog label.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-s
 <meta name="theme-color" content="#cfe8d2" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#22382b" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Rich 가계부"></head><body>
 <header><div class="in">
-<div class="month"><h1>Rich 가계부</h1><button type="button" id="hgo">사용 설명</button></div>
+<div class="month"><h1>말로 쓰는 Rich 가계부</h1><button type="button" id="hgo">사용 설명</button></div>
 <div class="month"><div><button id="prev" aria-label="이전 달">‹</button><b id="ym"></b><button id="next" aria-label="다음 달">›</button></div><button type="button" class="range" id="range"><span id="rtext"></span> <u>시작일 바꾸기</u></button></div>
 <button type="button" class="big" data-open="spend"><span>예상 지출 내역 ›</span><strong id="sSpend">0원</strong><small id="soon" hidden></small></button>
 <div class="sums"><button type="button" data-open="save"><span>저축 내역 ›</span><b id="sSave">0원</b></button><button type="button" data-open="income"><span>수입 내역 ›</span><b id="sInc">0원</b></button><div><span id="leftn">예상 잔액</span><b id="sLeft">0원</b></div></div><button type="button" id="liv" hidden></button>

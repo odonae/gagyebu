@@ -1,7 +1,7 @@
 // 설치형 앱에만 들어가는 부분: 오프라인 실행, 설치 안내, 마이크 버튼
 {
   const $ = (i) => document.getElementById(i);
-  const VERSION = '34', DAY = '2027년 1월 1일';
+  const VERSION = '35', DAY = '2027년 1월 1일';
   if ('serviceWorker' in navigator) {
     const sw = navigator.serviceWorker, main = document.querySelector('main');
     let had = !!sw.controller, changed = false, regd;
@@ -61,7 +61,7 @@
   // 맨 아래 제작자 문구
   const by = document.createElement('p');
   by.id = 'maker';
-  for (const t of [`Rich 가계부 v${VERSION}`, '© 2027 odonae. All rights reserved.', 'Free | No Ads | Local Data', 'OCR: Tesseract (Apache-2.0)']) by.append(Object.assign(document.createElement('span'), { textContent: t }));
+  for (const t of [`말로 쓰는 Rich 가계부 v${VERSION}`, '© 2027 odonae. All rights reserved.', 'Free | No Ads | Local Data', 'OCR: Tesseract (Apache-2.0)']) by.append(Object.assign(document.createElement('span'), { textContent: t }));
   document.querySelector('footer').append(by);
 
   navigator.storage?.persist?.().catch(() => {});
