@@ -1,0 +1,200 @@
+// 한국어 문장 -> 가계부 항목. parseText("어제 점심에 만2천원 썼어", new Date())
+// 결과: [{type:'spend'|'save'|'income'|null, amount, date:'YYYY-MM-DD', cat, memo}]
+(function (root) {
+  const CATS = {
+    spend: ['식비', '카페·간식', '교통', '쇼핑', '생활', '주거·통신', '의료', '문화·여가', '교육', '경조사·선물', '기타'],
+    save: ['예금·적금', '투자', '기타'],
+    income: ['급여', '용돈', '환급·이자', '기타'],
+  };
+  const WORDS = {
+    spend: [
+      ['카페·간식', /커피|카페|스타벅스|메가|컴포즈|이디야|투썸|간식|디저트|케이크|케익|빵|아이스크림|음료|버블티|과자|초콜릿/],
+      ['경조사·선물', /축의|부의|조의|선물|결혼식|장례|돌잔치|세뱃돈|생일|기부|헌금/],
+      ['의료', /병원|약국|약값|치과|한의원|안과|피부과|내과|진료|영양제|건강검진/],
+      ['교통', /택시|버스|지하철|교통|기차|ktx|srt|주유|기름값|주차|톨비|통행료|하이패스|항공|비행기|따릉이/i],
+      ['주거·통신', /월세|전세|관리비|전기세|전기요금|수도|가스비|가스요금|통신비|휴대폰 ?요금|핸드폰 ?요금|인터넷|대출|보험/],
+      ['교육', /학원|등록금|수강|강의|교재|문제집|학비|책값|서점|응시료/],
+      ['문화·여가', /영화|공연|콘서트|넷플릭스|유튜브|멜론|게임|노래방|여행|숙소|호텔|헬스|운동|전시|책|구독|피시방|pc방/i],
+      ['식비', /점심|저녁|아침|식비|밥|식당|배달|치킨|피자|김밥|라면|떡볶이|고기|국수|국밥|햄버거|버거|마트|장보기|장 ?봤|반찬|과일|회식|외식|술|맥주|소주|배민|쿠팡이츠|먹/],
+      ['쇼핑', /옷|신발|가방|쇼핑|쿠팡|무신사|화장품|셔츠|바지|원피스|모자|가전|노트북|이어폰/],
+      ['생활', /미용실|머리|세탁|다이소|생필품|휴지|세제|편의점|문구/],
+    ],
+    save: [['투자', /투자|주식|펀드|etf|코인|채권/i], ['예금·적금', /적금|예금|청약|저금|저축|통장/]],
+    income: [['급여', /월급|급여|보너스|상여|성과급|알바|시급|주급|연봉/], ['환급·이자', /환급|환불|이자|캐시백|배당|돌려받/], ['용돈', /용돈|세뱃돈/]],
+  };
+  const HARD = {
+    income: /받았|받음|들어왔|들어옴|벌었|벌음|입금 ?[됐되]|환급|환불|돌려받|당첨|팔았|생겼/g,
+    spend: /썼|썻|쓴|씀|샀|결제|먹었|먹음|마셨|지출|구매|구입|긁|주문|시켰/g,
+    save: /저축|저금|모았|투자했|적금했/g,
+  };
+  const SAVE_N = /적금|예금|청약|비상금|주식|펀드|etf|코인|채권|통장에/i;
+  const INVEST = /주식|펀드|etf|코인|채권/i;
+  const SOFT = /냈|내고|줬|주고|보냈|나갔|탔|충전|지불|계산|이체|송금|소비|들었|들어갔|봤/;
+  const INC_N = /월급|급여|보너스|상여|성과급|용돈|이자|수입|장학금|캐시백|배당/;
+  const NOT_DONE = /안 ?[썼했샀먹냈]|못 ?[썼했샀먹냈]|않았|않음|거야|예정|계획|려고|할까|살까|쓸까|싶/;
+
+  const KD = { 영: 0, 일: 1, 이: 2, 삼: 3, 사: 4, 오: 5, 육: 6, 륙: 6, 칠: 7, 팔: 8, 구: 9 };
+  const U = { 십: 10, 백: 100, 천: 1000 };
+  const D = '(?:\\d[\\d,]*(?:\\.\\d+)?\\s?|[일이삼사오육륙칠팔구])';
+  const LOW = `(?:${D}?천\\s?)?(?:${D}?백\\s?)?(?:${D}?십\\s?)?(?:${D})?`;
+  const NUM = `(?:${LOW}억\\s?)?(?:${LOW}만\\s?)?${LOW}`;
+
+  function toNumber(s) {
+    let total = 0, sec = 0, cur = null;
+    for (const t of s.replace(/[,\s]/g, '').match(/\d+(?:\.\d+)?|./g) || []) {
+      if (/\d/.test(t)) cur = +t;
+      else if (t in KD) cur = KD[t];
+      else if (U[t]) { sec += (cur === null ? 1 : cur) * U[t]; cur = null; }
+      else { const u = t === '만' ? 1e4 : 1e8; total += ((sec + (cur || 0)) || 1) * u; sec = 0; cur = null; }
+    }
+    return Math.round(total + sec + (cur || 0));
+  }
+
+  function findAmounts(s) {
+    const out = [];
+    // "원"이 붙은 금액
+    const won = new RegExp(`(${NUM})원(?!피스|룸|산|두)`, 'g');
+    let m;
+    while ((m = won.exec(s))) {
+      let n = m[1];
+      if (!n.trim()) continue;
+      const v = toNumber(n);
+      if (v > 0) out.push({ v, i: m.index, j: m.index + m[0].length });
+    }
+    if (out.length) return out;
+    // "원"이 없는 금액: 5만, 4500, 오만
+    const bare = new RegExp(`(^|[^가-힣\\d.,])(${NUM})(?=$|[^\\d가-힣]|[을를씩]|정도|저축|썼|쓰|결제|지출)`, 'g');
+    while ((m = bare.exec(s))) {
+      if (!m[2].trim()) { bare.lastIndex = m.index + 1; continue; }
+      const t = m[2], v = toNumber(t), after = s.slice(m.index + m[0].length);
+      const ok = /\d/.test(t) ? (/[만천백억]/.test(t) || v >= 100) : /[만천억]/.test(t);
+      if (ok && !/^\s*(달러|불|엔|유로|위안|kg|km|g|ml|%)/i.test(after)) {
+        const i = m.index + m[1].length;
+        out.push({ v, i, j: i + t.length });
+      }
+    }
+    return out;
+  }
+
+  const pad = (n) => String(n).padStart(2, '0');
+  const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+  // 날짜 표현을 찾아 문장에서 빼낸다
+  function takeDate(s, now) {
+    const y = now.getFullYear(), mo = now.getMonth(), d = now.getDate();
+    const back = (n) => new Date(y, mo, d - n);
+    const valid = (yy, mm, dd) => { const x = new Date(yy, mm, dd); return x.getDate() === dd ? x : null; };
+    const rules = [
+      [/(?:(\d{4})[년.\-/]\s?)?(\d{1,2})월\s?(\d{1,2})일(?:에|날)?/, (m) => {
+        const x = valid(m[1] ? +m[1] : y, m[2] - 1, +m[3]);
+        return x && !m[1] && x > now ? valid(y - 1, m[2] - 1, +m[3]) : x;
+      }],
+      [/(\d{4})[-.](\d{1,2})[-.](\d{1,2})/, (m) => valid(+m[1], m[2] - 1, +m[3])],
+      [/(?:^|\s)(\d{1,2})\/(\d{1,2})(?=\s|$|에)에?/, (m) => {
+        if (+m[1] > 12 || +m[1] < 1) return null;
+        const x = valid(y, m[1] - 1, +m[2]);
+        return x && x > now ? valid(y - 1, m[1] - 1, +m[2]) : x;
+      }],
+      [/(\d{1,3})일\s?전에?/, (m) => back(+m[1])],
+      [/그끄(?:저께|제)(?:에|는)?/, () => back(3)],
+      [/엊그(?:저께|제)(?:에|는)?|(?:^|\s)그(?:저께|제께|제)(?!서)(?:에|는)?/, () => back(2)],
+      [/어젯|(?:어제|어저께)(?:에|는)?/, () => back(1)],
+      [/오늘|방금|아까/, () => back(0)],
+      [/(지난\s?주|저번\s?주|이번\s?주)?\s?([월화수목금토일])요일(?:에|날)?/, (m) => {
+        const k = ('월화수목금토일'.indexOf(m[2]) + 7), t = (now.getDay() + 6) % 7;
+        if (m[1] && !/이번/.test(m[1])) return back(t + 14 - k);
+        return back((t - k + 14) % 7);
+      }],
+      [/(지난\s?달|저번\s?달)\s?(\d{1,2})일(?:에)?/, (m) => valid(y, mo - 1, +m[2])],
+      [/(?:^|\s)(\d{1,2})일(?:에|날)?(?=\s|$)/, (m) => (+m[1] > d ? valid(y, mo - 1, +m[1]) : valid(y, mo, +m[1]))],
+    ];
+    // "지난달 3일"은 "3일"보다 먼저 봐야 한다
+    for (const [re, f] of rules) {
+      const m = s.match(re), x = m && f(m);
+      if (x) return { date: iso(x), s: s.replace(m[0], ' ') };
+    }
+    return { date: null, s };
+  }
+
+  function typeOf(s) {
+    if (NOT_DONE.test(s)) return null;
+    let best = null, at = -1;
+    for (const k in HARD) for (const m of s.matchAll(HARD[k])) if (m.index > at) { at = m.index; best = k; }
+    if (best === 'spend' && INVEST.test(s) && /샀|매수|구매/.test(s)) return 'save';
+    if (best) return best;
+    if (/이자/.test(s) && SOFT.test(s)) return 'spend';
+    if (SAVE_N.test(s)) return 'save';
+    if (SOFT.test(s)) return 'spend';
+    if (INC_N.test(s)) return 'income';
+    if (WORDS.spend.some(([, re]) => re.test(s))) return 'spend';
+    return null;
+  }
+
+  function catOf(type, s) {
+    if (!type) return '기타';
+    const hit = WORDS[type].find(([, re]) => re.test(s));
+    return hit ? hit[0] : type === 'save' ? '예금·적금' : '기타';
+  }
+
+  const VERB = /(썼|썻|쓴|씀|샀|결제|먹었|먹음|마셨|지출|구매했|구입|긁|주문했|시켰|받았|받음|들어왔|들어옴|들어갔|벌었|입금|저축했|저축함|저축하|저금했|모았|투자했|냈|줬|보냈|나갔|탔|충전했|지불|계산했|이체|송금했|넣었|부었|했어|했다|했음|했습|했고|했지|생겼|들었|봤|됐)/;
+  const batchim = (c) => { const n = c.charCodeAt(0) - 0xac00; return n >= 0 && n < 11172 && n % 28 > 0; };
+  function memoOf(s) {
+    const w = s.replace(/[.!?~,]+/g, ' ').split(/\s+/).filter((t) => t && !VERB.test(t) && !/^(을|를|이|가|에|은|는|으로|로|총|약|한|정도|나|내가|나는|그리고|또|돈|돈을)$/.test(t));
+    if (!w.length) return '';
+    let t = w[w.length - 1].replace(/^(월급|용돈|이자|보너스|급여)[이가]$/, '$1').replace(/(에서|으로|한테)$/, '');
+    const c = t.slice(-1), p = t.slice(-2, -1);
+    if (t.length > 1 && (c === '에' || (/[을은]/.test(c) && batchim(p)) || (/[를는]/.test(c) && !batchim(p)))) t = t.slice(0, -1);
+    w[w.length - 1] = t;
+    return w.join(' ').slice(0, 60);
+  }
+
+  function clauses(text) {
+    return text
+      .replace(/(원)\s*(?:이랑|랑|하고|과|와)\s+/g, '$1\n')
+      .replace(/,(?!\d{3})/g, '\n')
+      .replace(/\s그리고\s/g, '\n')
+      .replace(/([가-힣]*(?:했|썼|샀|왔|냈|았|었|됐|줬|갔|탔|켰|셨)고)\s+/g, '$1\n')
+      .split('\n').map((x) => x.trim()).filter(Boolean);
+  }
+
+  function parseText(text, now = new Date()) {
+    const out = [];
+    let pend = '', date = null;
+    for (const raw of clauses(text)) {
+      const t = takeDate(raw, now);
+      if (t.date) date = t.date;
+      const s = (pend + ' ' + t.s).trim();
+      const all = findAmounts(s);
+      if (!all.length) {
+        if (out.length && !pend) { const e = out[out.length - 1]; e.src += ' ' + t.s; } else pend = s;
+        continue;
+      }
+      pend = '';
+      // "5만원짜리를 3만원에"는 3만원, "10만원 중에 3만원"은 3만원
+      const real = all.filter((a) => !/^\s?(짜리|중|에서)/.test(s.slice(a.j)));
+      const a = (real.length ? real : all).slice(-1)[0];
+      const rest = s.slice(0, a.i) + ' ' + s.slice(a.j).replace(/^(어치|짜리|정도|씩|으로|[을를이에만])(?=\s|$)/, '');
+      out.push({ amount: a.v, date, src: rest, memoSrc: rest });
+    }
+    for (let i = out.length - 1; i >= 0; i--) {
+      const e = out[i];
+      e.type = typeOf(e.src);
+      // "커피 4500원이랑 점심 9000원 썼어": 동사 없는 앞 항목은 뒤 항목의 분류를 따른다
+      if (!e.type && out[i + 1] && !NOT_DONE.test(e.src)) e.type = out[i + 1].type;
+    }
+    return out.map((e) => ({ type: e.type, amount: e.amount, date: e.date || iso(now), cat: catOf(e.type, e.src), memo: memoOf(e.memoSrc), src: e.src }));
+  }
+
+  // 가계부의 한 달은 17일부터 다음 달 16일까지. 1월 16일 -> '2026-12', 1월 17일 -> '2027-01'
+  const START_DAY = 17;
+  function periodOf(date) {
+    const [y, m, d] = date.split('-').map(Number);
+    return iso(new Date(y, m - 1 - (d < START_DAY ? 1 : 0), 1)).slice(0, 7);
+  }
+  function periodRange(p) {
+    const [y, m] = p.split('-').map(Number);
+    return [iso(new Date(y, m - 1, START_DAY)), iso(new Date(y, m, START_DAY - 1))];
+  }
+
+  root.Gagyebu = { parseText, catOf, CATS, iso, periodOf, periodRange };
+})(typeof window === 'undefined' ? module.exports : window);
