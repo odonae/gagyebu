@@ -365,5 +365,15 @@
     if (hit) taken.add(hit.id);
     return hit || null;
   }
-  root.Gagyebu = { findSame, findCuts, isSaving, parseNote, parsePick, parseFind, dueDates, prevRange, addDays, parseText, catOf, CATS, iso, periodOf, periodRange, START_DAY };
+  // 방금 쓴 지출이 즐겨찾기로 미리 넣어 둔 예정을 낸 것인지 찾는다. 묻기만 하고 저절로 바꾸지 않으므로 이름은 넉넉히 본다
+  // 이름이 통하고(보험료-하늘보험) 금액이 절반~두 배이며 10일 안이거나, 금액이 같고 3일 안
+  function findPlan(x, plans, taken = new Set()) {
+    const name = (s) => (s || '').replace(/^\s*\d{1,2}\s*[-−–.]\s*\d*\s*[.)]?\s*/, '').replace(/예상|예정|\d+(?:차|회|월)|[\s.,·()_-]/g, '').replace(/(?:납부|결제|이체)$/, '').replace(/[료비금]$/, ''), nx = name(x.m), far = (e) => Math.abs(day(e.d) - day(x.d)) / 864e5;
+    const like = (e) => { const n = name(e.m); return n.length > 1 && nx.length > 1 && (n.includes(nx) || nx.includes(n)) && far(e) < 10.5 && x.a >= e.a / 2 && x.a <= e.a * 2; };
+    const gap = (e) => Math.abs(e.a - x.a) / e.a + far(e) / 100, free = plans.filter((e) => e.t === x.t && !taken.has(e.id)).sort((a, b) => gap(a) - gap(b));
+    const hit = free.find(like) || (x.a >= 10000 && free.find((e) => e.a === x.a && far(e) < 3.5));
+    if (hit) taken.add(hit.id);
+    return hit || null;
+  }
+  root.Gagyebu = { findPlan, findSame, findCuts, isSaving, parseNote, parsePick, parseFind, dueDates, prevRange, addDays, parseText, catOf, CATS, iso, periodOf, periodRange, START_DAY };
 })(typeof window === 'undefined' ? module.exports : window);

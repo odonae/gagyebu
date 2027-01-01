@@ -233,7 +233,7 @@
       const on = rows.filter((x) => x.on), bad = on.find((x) => !x.a || !x.d);
       if (bad) { q('.err2').textContent = `"${bad.m || '내용 없음'}"의 금액과 날짜를 넣어 주세요.`; q('.err2').hidden = false; return; }
       save.disabled = true;
-      if (await gagyebuAdd(on.map(({ t, a, d, c, m, p }) => ({ t, a, d, c, m: m.trim(), p })))) many.close(); else { save.disabled = false; q('.err2').textContent = '저장하지 못했습니다. 잠시 뒤 다시 해 주세요.'; q('.err2').hidden = false; }
+      const done = await gagyebuAdd(on.map(({ t, a, d, c, m, p }) => ({ t, a, d, c, m: m.trim(), p }))); if (done) many.close(); else if (done === null) save.disabled = false; else { save.disabled = false; q('.err2').textContent = '저장하지 못했습니다. 잠시 뒤 다시 해 주세요.'; q('.err2').hidden = false; }
     };
     paint(); many.showModal(); many.scrollTop = 0;
   }
