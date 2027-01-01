@@ -2,11 +2,12 @@
 {
   const $ = (i) => document.getElementById(i), won = (n) => n.toLocaleString('ko-KR') + '원';
   const row = document.createElement('div');
-  row.innerHTML = '<button type="button" id="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg><span>사진으로 입력</span></button><input id="photo" type="file" accept="image/*" hidden><div id="scanning" hidden><p role="status"></p><i><i></i></i><button type="button">그만두기</button></div><p id="scanmsg" role="status" hidden></p>';
+  row.innerHTML = '<button type="button" id="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg><span>사진으로 입력</span></button><input id="photo" type="file" accept="image/*" multiple hidden><div id="scanning" hidden><p role="status"></p><i><i></i></i><button type="button">그만두기</button></div><p id="scanmsg" role="status" hidden></p>';
   ($('mic') || $('say')).after(row);
   const box = $('scanning'), msg = $('scanmsg'), bar = box.querySelector('i i');
   const say = (s) => { msg.textContent = s; msg.hidden = !s; };
-  const step = (s, f) => { box.firstChild.textContent = s; bar.style.width = Math.round(f * 100) + '%'; };
+  let label = '';
+  const step = (s, f) => { box.firstChild.textContent = label + s; bar.style.width = Math.round(f * 100) + '%'; };
 
   const script = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(Object.assign(Error('load'), { code: 'load' })); }; document.head.append(s); });
   // wasm SIMD를 쓸 수 있는지
@@ -60,11 +61,14 @@
     await made.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
     const text = (await made.recognize(pic)).data.text, got = parseRows(text, new Date());
     if (!got.rows.length || mine !== job) return { text, got };
-    // 여러 건이면 다른 설정으로 한 번 더 읽어 금액을 맞춰 본다
+    // 여러 건이면 한글만 읽는 설정과 다른 크기로 한 번 더 읽어 맞춰 본다. 목록 화면은 이쪽이 더 정확하다
     step('금액을 한 번 더 확인하는 중', .9);
-    await made.setParameters({ tessedit_pageseg_mode: '4' });
-    const again = parseRows((await made.recognize(pic)).data.text, new Date());
-    got.rows = crossCheck(got.rows, again.kind === got.kind ? again.rows : []);
+    await made.reinitialize('kor', 1);
+    await made.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
+    const small = document.createElement('canvas'); small.width = Math.round(pic.width * .75); small.height = Math.round(pic.height * .75);
+    const sg = small.getContext('2d'); sg.imageSmoothingQuality = 'high'; sg.drawImage(pic, 0, 0, small.width, small.height);
+    const again = parseRows((await made.recognize(small)).data.text, new Date());
+    if (again.kind === got.kind) { got.rows = crossCheck(again.rows, got.rows); got.totals = again.totals?.length ? again.totals : got.totals; } else got.rows = crossCheck(got.rows, []);
     return { text, got };
   }
 
@@ -108,30 +112,51 @@
   const T3 = { spend: '지출', save: '저축', income: '수입' }, many = document.createElement('dialog');
   many.id = 'many'; many.setAttribute('aria-labelledby', 'manyh'); document.body.append(many);
   let quitMany = () => {}; many.addEventListener('close', () => { quitMany(); many.replaceChildren(); });
+  let lastDay = null; // 바로 앞에 넣은 사진의 마지막 날짜. 날짜 없는 뒷장에 쓴다
   function showList(got, r, blob) {
+    const blobs = [blob].flat(); blob = blobs[0];
     const today = Gagyebu.iso(new Date()), one = got.kind === 'items';
     // 표시가 없는 건은, 종류를 알 수 있는 건이 모두 같은 종류이면 그것을 따른다
-    const clue = (x) => x.type || (/월급|급여|상여|보너스|용돈|이자|수입/.test(x.cat0 + ' ' + x.memo) ? 'income' : null), known = new Set(got.rows.map(clue).filter(Boolean));
+    const spent = got.rows.some((x) => x.pay), clue = (x) => x.type || (!spent && (/월급|급여|상여|보너스|용돈|이자|수입/.test(x.cat0) || /(?:월급|급여|상여금?|보너스)$/.test(x.memo)) ? 'income' : null), known = new Set(got.rows.map(clue).filter(Boolean));
     const base = one ? 'spend' : known.size === 1 ? [...known][0] : 'spend';
+    if (!one) {
+      let day = null, follow = false;
+      for (const x of got.rows) { if (x.date) day = x.date; else if (day || lastDay) { x.date = day || lastDay; x.guess = true; follow ||= !day; } }
+      got.follow = follow; reconcile(got.rows, got.totals, Gagyebu.iso); lastDay = got.rows[got.rows.length - 1].date || lastDay;
+    }
+    const zeros = got.rows.filter((x) => x.zero && !x.over).length, full = got.rows.length; got.rows = got.rows.filter((x) => !x.zero);
+    if (!got.rows.length) return say('사진에는 금액이 0원인 내역만 있습니다.');
+    markSaved(got.rows.map((x) => Object.assign(x, { date: x.date || r.date })), gagyebuOn, Gagyebu.iso);
     let rows = got.rows.map((x) => {
-      const t = one ? 'spend' : clue(x) || base, d = Gagyebu.iso(x.date || r.date || new Date()), dup = !!x.amount && !!gagyebuSame(d, x.amount);
-      return { on: !dup, dup, t, a: x.amount, d, c: one && Gagyebu.catOf(t, x.memo) === '기타' ? Gagyebu.catOf(t, r.store) : Gagyebu.catOf(t, x.cat0 + ' ' + x.memo), m: x.memo, cat0: x.cat0, p: t === 'spend' && one ? r.pay : '', unsure: x.unsure, alt: x.alt };
+      const t = one ? 'spend' : clue(x) || base, d = Gagyebu.iso(x.date || r.date || new Date()), { dup, over } = x;
+      return { on: !dup && !over, dup, over, near: x.near, guess: x.guess, noDate: !x.date && !r.date, t, a: x.amount, d, c: one && Gagyebu.catOf(t, x.memo) === '기타' ? Gagyebu.catOf(t, r.store) : Gagyebu.catOf(t, x.cat0 + ' ' + x.memo), m: x.memo, cat0: x.cat0, p: t === 'spend' ? x.pay || (one ? r.pay : '') : '', unsure: x.unsure, alt: x.alt };
     });
-    many.innerHTML = '<h2 id="manyh" tabindex="-1" autofocus>사진으로 입력</h2><img alt="고른 사진"><p class="sum2"></p><ul></ul><div class="all2"><p>모두 한꺼번에 바꾸기</p><div class="seg"></div></div><div class="say2"><p>말로 바꿀 수도 있습니다.</p><div class="in2"><input autocomplete="off" aria-label="목록을 바꿀 말" placeholder="예: 모두 수입으로"><button type="button">반영</button></div><div class="got" role="status" hidden></div></div><div class="rows2"></div><p class="err2" role="alert" hidden></p><div class="acts"><button type="button">취소</button><button type="button" class="main"></button></div>';
-    const q = (s) => many.querySelector(s), url = URL.createObjectURL(blob), img = q('img');
-    img.src = url; img.onload = () => URL.revokeObjectURL(url); img.onclick = () => img.classList.toggle('full');
+    many.innerHTML = '<h2 id="manyh" tabindex="-1" autofocus>사진으로 입력</h2><div class="pics"></div><p class="sum2"></p><p class="tot2"></p><button type="button" class="on2">체크가 꺼진 내역도 모두 체크</button><ul></ul><div class="all2"><p>모두 한꺼번에 바꾸기</p><div class="seg"></div><label class="day2">날짜 모두 바꾸기<input type="date"></label></div><div class="say2"><p>말로 바꿀 수도 있습니다.</p><div class="in2"><input autocomplete="off" aria-label="목록을 바꿀 말" placeholder="예: 모두 수입으로"><button type="button">반영</button></div><div class="got" role="status" hidden></div></div><div class="rows2"></div><p class="err2" role="alert" hidden></p><div class="acts"><button type="button">취소</button><button type="button" class="main"></button></div>';
+    const q = (s) => many.querySelector(s), pics = q('.pics');
+    for (const [i, f] of blobs.entries()) { const url = URL.createObjectURL(f), img = new Image(); img.alt = blobs.length > 1 ? `고른 사진 ${i + 1}` : '고른 사진'; img.onload = () => URL.revokeObjectURL(url); img.onclick = () => img.classList.toggle('full'); img.src = url; pics.append(img); }
+    pics.classList.toggle('two', blobs.length > 1);
     const warn = [];
+    if (got.follow) warn.push('날짜가 없는 사진이라 바로 앞에 넣은 사진의 날짜로 했습니다. 맞는지 확인해 주세요.');
+    if (zeros) warn.push(`금액이 0원인 ${zeros}건은 뺐습니다.`);
+    if (got.failed) warn.push(`사진 ${got.failed}장은 읽지 못했습니다. 그 사진만 다시 넣어 주세요.`);
+    if (!one && rows.some((x) => x.noDate)) warn.push('날짜가 없는 사진입니다. 아래에서 날짜를 정해 주세요. 지금은 오늘로 되어 있습니다.');
     if (one && !r.date) warn.push('날짜를 찾지 못해 오늘로 넣었습니다.');
     if (one && got.discount) warn.push('할인 금액은 빠져 있습니다. 금액을 확인해 주세요.');
-    if (rows.some((x) => x.dup)) warn.push('이미 있는 내역과 날짜, 금액이 같은 건은 체크를 꺼 두었습니다.');
+    if (rows.some((x) => x.dup)) warn.push(`이미 기록한 것으로 보이는 ${rows.filter((x) => x.dup).length}건은 체크를 꺼 두었습니다.`);
+    if (rows.some((x) => x.near)) warn.push(`${rows.filter((x) => x.near).length}건은 같은 날 같은 내역이 이미 있습니다. 두 번 쓴 돈이 아니면 체크를 꺼 주세요.`);
+    if (rows.some((x) => x.over)) warn.push(`두 사진에 겹쳐 나온 ${rows.filter((x) => x.over).length}건은 한 번만 기록하도록 체크를 꺼 두었습니다.`);
     if (rows.some((x) => x.unsure)) warn.push('"금액 확인"이 붙은 건은 사진과 비교해 주세요.');
     q('ul').append(...warn.map((w) => Object.assign(document.createElement('li'), { textContent: w }))); q('ul').hidden = !warn.length;
     const el = (tag, o = {}, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; };
     const count = () => {
       const on = rows.filter((x) => x.on), sum = Object.keys(T3).map((t) => [t, on.filter((x) => x.t === t).reduce((s, x) => s + x.a, 0)]).filter(([, n]) => n);
-      q('.sum2').textContent = `사진에서 ${rows.length}건을 찾았습니다. ${sum.map(([t, n]) => `${T3[t]} ${won(n)}`).join(', ')}`;
+      q('.on2').hidden = on.length === rows.length;
+      q('.sum2').textContent = `${blobs.length > 1 ? `사진 ${blobs.length}장` : '사진'}에서 ${rows.length}건을 찾았습니다. 사진의 건수와 같은지 확인해 주세요. 기록할 내역: ${sum.map(([t, n]) => `${T3[t]} ${won(n)}`).join(', ')}`;
       q('.main').textContent = on.length ? `${on.length}건 기록` : '고른 내역이 없습니다'; q('.main').disabled = !on.length;
       q('.all2 .seg').replaceChildren(...Object.keys(T3).map((t) => { const b = el('button', { type: 'button', textContent: T3[t] }); b.dataset.t = t; b.setAttribute('aria-pressed', rows.every((x) => x.t === t)); b.onclick = () => { rows.forEach((x) => { if (x.t !== t) { x.t = t; x.c = Gagyebu.catOf(t, x.cat0 + ' ' + x.m); if (t !== 'spend') x.p = ''; } }); paint(); q(`.all2 [data-t=${t}]`).focus(); }; return b; }));
+      // 목록 위의 합계는 기록하지 않고 검산에만 쓴다
+      const lines = (got.totals || []).map((t) => { const d = Gagyebu.iso(t.date), day = rows.filter((x) => x.d === d && !x.over); if (!day.length) return ''; const g = t.amount - day.reduce((s, x) => s + x.a, 0), [, mo, da] = d.split('-'), at = `${+mo}월 ${+da}일 내역의 합이 사진에 적힌 합계 ${won(t.amount)}`; return g ? `${at}보다 ${won(Math.abs(g))} ${g > 0 ? '적습니다. 이어지는 사진이 있으면 함께 넣고, 없으면 금액을 확인해 주세요.' : '많습니다. 금액을 확인해 주세요.'}` : `${at}과 맞습니다. 합계는 따로 기록하지 않습니다.`; }).filter(Boolean);
+      q('.tot2').textContent = lines.join(' '); q('.tot2').hidden = !lines.length;
       q('.err2').hidden = true;
     };
     const paint = () => {
@@ -141,18 +166,21 @@
         const t = el('select', { ariaLabel: nm + '분류' }, ...Object.keys(T3).map((k) => el('option', { value: k, textContent: T3[k], selected: k === x.t }))), c = el('select', { ariaLabel: nm + '항목' }, ...Gagyebu.CATS[x.t].map((k) => el('option', { textContent: k, selected: k === x.c })));
         const box2 = el('div', { className: 'row2' + (x.on ? '' : ' off') }, on, m, a, d, t, c);
         on.onchange = () => { x.on = on.checked; box2.classList.toggle('off', !x.on); count(); };
-        m.oninput = () => { x.m = m.value; }; d.onchange = () => { x.d = d.value; };
+        m.oninput = () => { x.m = m.value; }; d.onchange = () => { x.d = d.value; x.noDate = false; };
         a.oninput = () => { const n = a.value.replace(/\D/g, '').slice(0, 13); a.value = n ? (+n).toLocaleString('ko-KR') : ''; x.a = +n; count(); };
         t.onchange = () => { x.t = t.value; x.c = Gagyebu.catOf(x.t, x.cat0 + ' ' + x.m); if (x.t !== 'spend') x.p = ''; paint(); q('.rows2').children[i].querySelector('select').focus(); };
         c.onchange = () => { x.c = c.value; };
-        if (x.unsure || x.dup) {
-          const n = el('p', { className: 'chk' }, x.unsure ? (x.a ? '금액 확인' : '금액을 읽지 못했습니다') : '이미 있는 내역');
+        if (x.unsure || x.near || x.dup || x.over || x.noDate || x.guess) {
+          const n = el('p', { className: 'chk' }, [x.dup && '이미 있는 내역', x.over && '앞 사진과 겹친 내역', x.near && '같은 내역이 있습니다. 따로 쓴 돈이면 그대로 두세요', x.unsure && (x.a ? '금액 확인' : '금액을 읽지 못했습니다'), x.noDate && '날짜 확인', x.guess && '날짜는 앞 내역을 따름'].filter(Boolean).join(', '));
           if (x.alt) n.append(el('button', { type: 'button', textContent: `${won(x.alt)}으로`, onclick: () => { [x.a, x.alt] = [x.alt, x.a]; paint(); } }));
           box2.append(n);
         }
         return box2;
       })); count();
     };
+    q('.on2').onclick = () => { rows.forEach((x) => { x.on = true; }); paint(); };
+    q('.day2').hidden = one ? false : !rows.some((x) => x.noDate || x.guess);
+    q('.day2 input').value = rows[0].d; q('.day2 input').onchange = (e) => { if (e.target.value) { rows.forEach((x) => { x.d = e.target.value; x.noDate = x.guess = false; }); paint(); } };
     const input = q('.say2 input'), said = q('.got');
     const apply = () => {
       const text = input.value.trim(); if (!text) return false;
@@ -195,10 +223,34 @@
     gagyebuNew({ t: r.type, a: r.amount, d, m: r.store, p: r.pay, src: r.text }, x);
   }
 
+  // 사진 여러 장을 차례로 읽어 한 목록으로 잇는다
+  async function readMany(files) {
+    const mine = ++job, parts = [], totals = []; let failed = 0, r0 = null; $('scan').disabled = true; box.hidden = false; say('');
+    try {
+      for (const [i, f] of files.entries()) {
+        label = `사진 ${i + 1}/${files.length}: `;
+        let out = null; try { out = await read(f, mine); } catch {}
+        if (mine !== job) return;
+        stop();
+        if (!out) { failed++; continue; }
+        const r = parseReceipt(out.text, new Date());
+        totals.push(...(out.got.auto && out.got.totals || []));
+        if (out.got.auto) parts.push(out.got.rows.map((x) => ({ ...x, date: x.date || (out.got.kind === 'items' ? r.date : null), pay: out.got.kind === 'items' ? r.pay : x.pay })));
+        else if (r.amount) parts.push([{ date: r.date, cat0: '', memo: r.store, amount: r.amount, type: r.type, pay: r.pay, unsure: !r.sure, alt: 0 }]);
+        else failed++;
+      }
+      const rows = joinPhotos(parts);
+      if (rows.length) showList({ kind: 'list', rows, failed, totals }, { date: null, pay: '' }, files);
+      else say(navigator.onLine === false && !window.Tesseract ? '처음 한 번은 인터넷이 필요합니다. 연결한 뒤 다시 해 주세요.' : '사진에서 내역을 읽지 못했습니다. 더 밝고 또렷한 사진으로 다시 해 주세요.');
+    } finally { label = ''; if (mine === job) { stop(); box.hidden = true; $('scan').disabled = false; } }
+  }
+
   $('scan').onclick = () => { say(''); $('photo').click(); };
   box.lastChild.onclick = () => { job++; stop(); box.hidden = true; $('scan').disabled = false; };
   $('photo').onchange = async () => {
-    const f = $('photo').files[0]; $('photo').value = ''; if (!f) return;
+    const files = [...$('photo').files], f = files[0]; $('photo').value = ''; if (!f) return;
+    if (files.length > 10) return say('사진은 한 번에 10장까지 넣을 수 있습니다.');
+    if (files.length > 1) return readMany(files);
     const mine = ++job; $('scan').disabled = true; box.hidden = false; say('');
     try {
       const out = await read(f, mine);

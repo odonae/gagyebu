@@ -1,22 +1,69 @@
 // 설치형 앱에만 들어가는 부분: 오프라인 실행, 설치 안내, 마이크 버튼
 {
   const $ = (i) => document.getElementById(i);
+  const VERSION = '14', DAY = '2027년 1월 1일';
   if ('serviceWorker' in navigator) {
-    const sw = navigator.serviceWorker, had = !!sw.controller;
-    sw.register('sw.js').then((reg) => {
-      const check = () => reg.update().catch(() => {});
+    const sw = navigator.serviceWorker, main = document.querySelector('main');
+    let had = !!sw.controller, changed = false, regd;
+    const apply = () => { try { sessionStorage.setItem('gagyebu-updated', '1'); } catch {} location.reload(); };
+    const reg = sw.register('sw.js'); reg.then((r) => {
+      regd = r;
+      const check = () => r.update().catch(() => {});
       check();
       document.addEventListener('visibilitychange', () => document.hidden || check());
     }).catch(() => {});
     // 쓰던 중에 화면이 바뀌지 않도록, 새 버전은 사람이 눌렀을 때 적용한다
     sw.addEventListener('controllerchange', () => {
-      if (!had || $('newver')) return;
+      if (!had) { had = true; return; }
+      changed = true;
+      if ($('newver')) return;
       const b = document.createElement('button');
       b.type = 'button'; b.id = 'newver'; b.className = 'main'; b.textContent = '새 버전이 있습니다. 눌러서 적용';
-      b.onclick = () => location.reload();
-      document.querySelector('main').prepend(b);
+      b.onclick = apply;
+      main.prepend(b);
     });
+
+    // 업데이트 버튼: 새 버전을 찾아 받고, 바로 적용한다
+    const box = document.createElement('section');
+    box.id = 'update';
+    box.innerHTML = '<h2>앱 업데이트</h2><p></p><button type="button" class="main">최신 버전으로 업데이트</button><p role="status" hidden></p>';
+    const [, info, go, out] = box.children, say = (t) => { out.textContent = t; out.hidden = !t; };
+    info.textContent = `지금 버전 ${VERSION} (${DAY}). 업데이트해도 기록과 설정은 그대로 남습니다.`;
+    document.querySelector('footer').append(box);
+    // 새 버전을 다 받아 쓸 수 있게 되면 true, 받지 못하면 false
+    const ready = (w) => new Promise((ok) => {
+      const see = () => { if (w.state === 'activated') ok(true); else if (w.state === 'redundant') ok(false); };
+      w.addEventListener('statechange', see); see(); setTimeout(() => ok(false), 40000);
+    });
+    go.onclick = async () => {
+      if (changed) return apply();
+      if (navigator.onLine === false) return say('인터넷에 연결한 뒤 다시 눌러 주세요.');
+      go.disabled = true; say('새 버전이 있는지 확인하는 중입니다.');
+      try {
+        const r = regd || await reg;
+        await r.update();
+        const w = r.installing || r.waiting;
+        if (w) { say('새 버전을 받는 중입니다. 잠시 기다려 주세요.'); if (!(await ready(w))) throw Error('install'); return apply(); }
+        if (changed) return apply();
+        say('이미 최신 버전입니다. 방금 새 파일을 올렸다면 몇 분 뒤 다시 눌러 주세요.');
+      } catch {
+        say('새 버전을 받지 못했습니다. 잠시 뒤 다시 눌러 주세요.');
+      }
+      go.disabled = false;
+    };
+    try {
+      if (sessionStorage.getItem('gagyebu-updated')) {
+        sessionStorage.removeItem('gagyebu-updated');
+        const p = document.createElement('p'); p.id = 'updated'; p.setAttribute('role', 'status'); p.textContent = `업데이트했습니다. 지금 버전은 ${VERSION}입니다.`; main.prepend(p);
+      }
+    } catch {}
   }
+  // 맨 아래 제작자 문구
+  const by = document.createElement('p');
+  by.id = 'maker';
+  for (const t of [`Rich 가계부 v${VERSION}`, '© 2027 odonae. All rights reserved.', 'Free | No Ads | Local Data', 'OCR: Tesseract (Apache-2.0)']) by.append(Object.assign(document.createElement('span'), { textContent: t }));
+  document.querySelector('footer').append(by);
+
   navigator.storage?.persist?.().catch(() => {});
 
   // 설치 안내

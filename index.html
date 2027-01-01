@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>말로 쓰는 가계부</title>
+<title>Rich 가계부</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#17150f);--ink:light-dark(#1b1710,#f6f0e0);--top:light-dark(#ffcb2e,#3d3000);--mute:light-dark(#665f50,#b3aa94);--line:light-dark(#e6e0d0,#383325);--box:light-dark(#fff,#211e15);--spend:light-dark(#c4301c,#ff8d78);--save:light-dark(#1857b8,#8db8ff);--income:light-dark(#1b1710,#f6f0e0);--bspend:light-dark(#c4301c,#e0604a);--bsave:light-dark(#1857b8,#4f8ee8);--btn:light-dark(#1b1710,#ffcb2e);--btnink:light-dark(#fff,#1b1710);--topmute:light-dark(#4f3f08,#dccb95)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101611);--ink:light-dark(#122019,#eaf4ec);--top:light-dark(#60f820,#17540a);--mute:light-dark(#54635a,#a3b5a9);--line:light-dark(#d6e5db,#2c3a31);--box:light-dark(#fff,#19221c);--spend:light-dark(#c4301c,#ff8d78);--save:light-dark(#1857b8,#8db8ff);--income:light-dark(#122019,#eaf4ec);--bspend:light-dark(#c4301c,#e0604a);--bsave:light-dark(#1857b8,#4f8ee8);--btn:light-dark(#0b2a1a,#60f820);--btnink:light-dark(#fff,#122019);--topmute:light-dark(#06301a,#c3e6d0)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -64,7 +64,7 @@ dialog label input,dialog label select{display:block;width:100%;color:var(--ink)
 .acts{display:flex;gap:8px;margin-top:20px}.acts .main{flex:1}.del{color:var(--spend)}
 #budget{display:block;width:100%;text-align:start;background:none;border:0;padding:0;margin:0 0 14px;color:var(--ink)}
 #budget span{display:flex;justify-content:space-between;flex-wrap:wrap;gap:0 12px;font-size:15px}#budget small{font-size:14px;color:var(--topmute)}
-#budget i{display:block;height:12px;border-radius:6px;background:light-dark(#fff8,#0006);margin:4px 0;overflow:hidden}#budget i i{margin:0;border-radius:0;background:var(--ink)}#budget.over i i{background:var(--spend)}#budget.over b{color:light-dark(#a3200f,#ff9d8b)}
+#budget i{display:block;height:12px;border-radius:6px;background:light-dark(#fff8,#0006);margin:4px 0;overflow:hidden}#budget i i{margin:0;border-radius:0;background:var(--ink)}#budget.over i i{background:var(--spend)}#budget.over b{color:var(--spend);background:var(--bg);border-radius:8px;padding:2px 8px}#budget.over>i{border:2px solid var(--bg)}
 #ctot{margin:10px 0 4px}.sub{font-size:15px;color:var(--mute);margin:8px 0}
 .cmp{padding-block:10px;border-bottom:1px solid var(--line)}.cmp div{display:flex;justify-content:space-between;gap:12px}.cmp i{display:block;height:8px;margin-top:4px;border-radius:2px;background:var(--spend)}.cmp i.was{background:light-dark(#b9b09a,#6f6853)}.cmp small{font-size:14px;color:var(--mute)}.up,.cmp .up{color:var(--spend)}.down,.cmp .down{color:var(--save)}
 #radd,.wide{width:100%;margin-top:12px}
@@ -84,10 +84,10 @@ dialog label.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-s
 #toast button{background:none;border:0;font-weight:700;text-decoration:underline;color:inherit;flex:none}
 </style>
 <link rel="stylesheet" href="pwa.css"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
-<meta name="theme-color" content="#ffcb2e" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#3d3000" media="(prefers-color-scheme: dark)">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="가계부"></head><body>
+<meta name="theme-color" content="#60f820" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#17540a" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Rich 가계부"></head><body>
 <header><div class="in">
-<div class="month"><h1>말로 쓰는 가계부</h1><div><button id="prev" aria-label="이전 달">‹</button><b id="ym"></b><button id="next" aria-label="다음 달">›</button></div></div>
+<div class="month"><h1>Rich 가계부</h1><div><button id="prev" aria-label="이전 달">‹</button><b id="ym"></b><button id="next" aria-label="다음 달">›</button></div></div>
 <button type="button" class="range" id="range"><span id="rtext"></span> <u>시작일 바꾸기</u></button>
 <button type="button" class="big" data-open="spend"><span>지출 내역 ›</span><strong id="sSpend">0원</strong></button>
 <div class="sums"><button type="button" data-open="save"><span>저축 내역 ›</span><b id="sSave">0원</b></button><button type="button" data-open="income"><span>수입 내역 ›</span><b id="sInc">0원</b></button><div><span>잔액</span><b id="sLeft">0원</b></div></div>
@@ -292,10 +292,11 @@ window.gagyebuNew=(e,extra)=>openEdit({id:newId(),t:'spend',a:0,d:today(),m:'',p
 window.gagyebuForm={get:()=>({t:etype,a:+$('eamt').value.replace(/\D/g,''),d:$('edate').value,c:$('ecat').value,m:$('ememo').value.trim(),...picked('e',etype)}),
   set(o){etype=o.t;drawEdit(o.c);fill('e',o);$('eamt').value=o.a?String(o.a):'';$('eamt').oninput();$('edate').value=o.d;$('ememo').value=o.m}};
 // 여러 건을 한꺼번에 기록한다
-window.gagyebuAdd=async list=>{if(!store)return false;const es=list.map((e,i)=>({p:'',g:'',...e,id:newId(),at:Date.now()-i})),p={};if(!es.every(e=>clean(e)&&e.a>0))return false;
+window.gagyebuAdd=async list=>{if(!store)return false;const t0=Date.now(),es=list.map((e,i)=>({p:'',g:'',...e,id:newId(),at:t0-i})),p={};if(!es.every(e=>clean(e)&&e.a>0))return false;
   for(const e of es)(p[e.d.slice(0,7)]??={})[e.id]=body(e);
   try{await write(p)}catch(x){fail(x);return false}
   month=es.map(e=>periodOf(e.d)).sort().pop();draw();toast(`${es.length}건을 기록했습니다${overNote(es)}`,async()=>{for(const e of es)await remove(e)});return true};
+window.gagyebuOn=d=>all().filter(e=>e.d===d);
 window.gagyebuSame=(d,a)=>all().find(e=>e.d===d&&e.a===a);
 $('etype').onclick=e=>{const b=e.target.closest('[data-t]');if(b&&b.dataset.t!==etype){etype=b.dataset.t;drawEdit(catOf(etype,$('ememo').value))}};
 $('eamt').oninput=()=>{const n=$('eamt').value.replace(/\D/g,'').slice(0,13);$('eamt').value=n?(+n).toLocaleString('ko-KR'):'';$('eamt').setCustomValidity(+n?'':'금액을 입력해 주세요')};
