@@ -355,5 +355,15 @@
     const etc = sum(now.filter((e) => e.c === '기타')), all = sum(now);
     return { month, live, until, hist: past.length, count: now.length, tips, total: sum(tips.map((t) => ({ a: t.save }))), fixed: { sum: sum(fixed), ids: ids(fixed) }, once: { sum: sum(once), ids: ids(once) }, etc: all && etc / all >= .3 ? etc : 0 };
   }
-  root.Gagyebu = { findCuts, isSaving, parseNote, parsePick, parseFind, dueDates, prevRange, addDays, parseText, catOf, CATS, iso, periodOf, periodRange, START_DAY };
+  // 즐겨찾기로 넣으려는 것이 이미 기록되어 있는지 찾는다. 한 기록은 한 번만 짝짓는다(taken)
+  // 직접 쓴 기록: 금액이 같고 3일 안이거나, 이름이 비슷하고 7일 안. 즐겨찾기가 넣은 기록: 이름과 금액이 모두 같을 때만
+  function findSame(x, entries, taken = new Set()) {
+    const name = (s) => (s || '').replace(/^\s*\d{1,2}\s*[-−–.]\s*\d*\s*[.)]?\s*/, '').replace(/예상|예정|\d+(?:차|회|월)|[\s.,·()_-]/g, ''), far = (e) => Math.abs(day(e.d) - day(x.d)) / 864e5, nx = name(x.m);
+    const near = entries.filter((e) => e.t === x.t && !taken.has(e.id) && far(e) < 7.5).sort((a, b) => far(a) - far(b));
+    const like = (e) => { const n = name(e.m); return nx.length > 1 && n.length > 1 && (n === nx || (Math.min(n.length, nx.length) > 2 && (n.includes(nx) || nx.includes(n)))); };
+    const hit = near.find((e) => (/^efix/.test(e.id) ? name(e.m) === nx && e.a === x.a : like(e) && e.a === x.a)) || near.find((e) => !/^efix/.test(e.id) && (like(e) || (e.a === x.a && far(e) < 3.5)));
+    if (hit) taken.add(hit.id);
+    return hit || null;
+  }
+  root.Gagyebu = { findSame, findCuts, isSaving, parseNote, parsePick, parseFind, dueDates, prevRange, addDays, parseText, catOf, CATS, iso, periodOf, periodRange, START_DAY };
 })(typeof window === 'undefined' ? module.exports : window);
