@@ -291,6 +291,11 @@ function openEdit(e0,extra){if(!e0||!store)return;editing=e0;fresh=!!extra;$('dh
 window.gagyebuNew=(e,extra)=>openEdit({id:newId(),t:'spend',a:0,d:today(),m:'',p:'',g:'',...e,c:catOf(e.t||'spend',e.m||'')==='기타'?catOf(e.t||'spend',e.src||''):catOf(e.t||'spend',e.m||''),src:undefined},extra||document.createElement('p'));
 window.gagyebuForm={get:()=>({t:etype,a:+$('eamt').value.replace(/\D/g,''),d:$('edate').value,c:$('ecat').value,m:$('ememo').value.trim(),...picked('e',etype)}),
   set(o){etype=o.t;drawEdit(o.c);fill('e',o);$('eamt').value=o.a?String(o.a):'';$('eamt').oninput();$('edate').value=o.d;$('ememo').value=o.m}};
+// 여러 건을 한꺼번에 기록한다
+window.gagyebuAdd=async list=>{if(!store)return false;const es=list.map((e,i)=>({p:'',g:'',...e,id:newId(),at:Date.now()-i})),p={};if(!es.every(e=>clean(e)&&e.a>0))return false;
+  for(const e of es)(p[e.d.slice(0,7)]??={})[e.id]=body(e);
+  try{await write(p)}catch(x){fail(x);return false}
+  month=es.map(e=>periodOf(e.d)).sort().pop();draw();toast(`${es.length}건을 기록했습니다${overNote(es)}`,async()=>{for(const e of es)await remove(e)});return true};
 window.gagyebuSame=(d,a)=>all().find(e=>e.d===d&&e.a===a);
 $('etype').onclick=e=>{const b=e.target.closest('[data-t]');if(b&&b.dataset.t!==etype){etype=b.dataset.t;drawEdit(catOf(etype,$('ememo').value))}};
 $('eamt').oninput=()=>{const n=$('eamt').value.replace(/\D/g,'').slice(0,13);$('eamt').value=n?(+n).toLocaleString('ko-KR'):'';$('eamt').setCustomValidity(+n?'':'금액을 입력해 주세요')};
