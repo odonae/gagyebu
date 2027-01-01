@@ -42,20 +42,35 @@
     g.putImageData(d, 0, 0);
     return c;
   }
+  // 화면 위에 뜬 밝은 창이 있으면 그 부분만 남긴다. 뒤에 어둡게 비친 글자가 섞이지 않게 한다
+  async function cropCard(blob) {
+    const img = new Image(), url = URL.createObjectURL(blob);
+    try { img.src = url; await img.decode(); } finally { URL.revokeObjectURL(url); }
+    const W = img.naturalWidth, H = img.naturalHeight, k = Math.min(1, 300 / W), w = Math.round(W * k), h = Math.round(H * k), c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0, w, h); const p = g.getImageData(0, 0, w, h).data, lit = (x, y) => { const o = (y * w + x) * 4; return Math.min(p[o], p[o + 1], p[o + 2]) > 240; };
+    const col = [], rows = []; for (let x = 0; x < w; x++) { let n = 0; for (let y = 0; y < h; y++) n += lit(x, y); col.push(n / h); }
+    const x0 = col.findIndex((v) => v > .3), x1 = w - 1 - [...col].reverse().findIndex((v) => v > .3); if (x0 < 0 || x1 - x0 < w * .4 || (x0 < w * .04 && x1 > w * .96)) return blob;
+    for (let y = 0; y < h; y++) { let n = 0; for (let x = x0; x <= x1; x++) n += lit(x, y); rows.push(n / (x1 - x0 + 1)); }
+    const y0 = rows.findIndex((v) => v > .5), y1 = h - 1 - [...rows].reverse().findIndex((v) => v > .5); if (y0 < 0 || y1 - y0 < h * .15) return blob;
+    const sx = Math.round((x0 + 1) / k), sy = Math.round(y0 / k), sw = Math.round((x1 - x0 - 1) / k), sh = Math.round((y1 - y0 + 1) / k), o = Object.assign(document.createElement('canvas'), { width: sw, height: sh });
+    o.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh); return new Promise((ok) => o.toBlob((b) => ok(b || blob)));
+  }
   let job = 0, worker = null;
   const stop = () => { worker?.terminate().catch(() => {}); worker = null; };
+  async function reader(logger) {
+    if (!window.Tesseract) await script('ocr-main.js');
+    const base = new URL('./', location.href).href;
+    return Tesseract.createWorker(['kor', 'eng'], 1, {
+      workerPath: base + 'ocr-worker.js', corePath: base + (simd() ? 'ocr-core-simd.js' : 'ocr-core.js'), langPath: base.replace(/\/$/, ''),
+      workerBlobURL: false, cacheMethod: 'none', errorHandler: () => {}, logger,
+    });
+  }
   async function read(blob, mine) {
     step('사진을 준비하는 중', .02);
     const pic = await prep(blob);
     if (mine !== job) return null;
     step('글자 읽는 기능을 준비하는 중. 처음에는 약 9MB를 내려받습니다', .08);
-    if (!window.Tesseract) await script('ocr-main.js');
-    const base = new URL('./', location.href).href;
-    const made = await Tesseract.createWorker(['kor', 'eng'], 1, {
-      workerPath: base + 'ocr-worker.js', corePath: base + (simd() ? 'ocr-core-simd.js' : 'ocr-core.js'), langPath: base.replace(/\/$/, ''),
-      workerBlobURL: false, cacheMethod: 'none', errorHandler: () => {},
-      logger: (m) => { if (mine === job && m.status === 'recognizing text') step('글자를 읽는 중', .3 + m.progress * .7); },
-    });
+    const made = await reader((m) => { if (mine === job && m.status === 'recognizing text') step('글자를 읽는 중', .3 + m.progress * .7); });
     if (mine !== job) { made.terminate(); return null; }
     worker = made; step('글자를 읽는 중', .3);
     await made.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
@@ -118,6 +133,7 @@
   function showList(got, r, blob) {
     const blobs = [blob].flat(); blob = blobs[0];
     if (got.days) { const m = mergeDays([got], Gagyebu.iso, lastDay); got.rows = m.rows; got.totals = m.totals; got.folded = m.folded; }
+    got.rows = settleSms(got.rows);
     const today = Gagyebu.iso(new Date()), one = got.kind === 'items';
     // 표시가 없는 건은, 종류를 알 수 있는 건이 모두 같은 종류이면 그것을 따른다
     const spent = got.rows.some((x) => x.pay), clue = (x) => x.type || (!spent && (/월급|급여|상여|보너스|용돈|이자|수입/.test(x.cat0) || /(?:월급|급여|상여금?|보너스)$/.test(x.memo)) ? 'income' : null), known = new Set(got.rows.map(clue).filter(Boolean));
@@ -129,10 +145,10 @@
     }
     const zeros = got.rows.filter((x) => x.zero && !x.over).length, full = got.rows.length; got.rows = got.rows.filter((x) => !x.zero);
     if (!got.rows.length) return say('사진에는 금액이 0원인 내역만 있습니다.');
-    markSaved(got.rows.map((x) => Object.assign(x, { date: x.date || r.date })), gagyebuOn, Gagyebu.iso);
+    got.rows.forEach((x) => { x.date ||= r.date; }); markSaved(got.rows.filter((x) => !x.cancel && !x.voided), gagyebuOn, Gagyebu.iso); markMaybe(got.rows, gagyebuOn, Gagyebu.iso);
     let rows = got.rows.map((x) => {
-      const t = one ? 'spend' : clue(x) || base, d = Gagyebu.iso(x.date || r.date || new Date()), { dup, over } = x;
-      return { on: !dup && !over, dup, over, near: x.near, guess: x.guess, noDate: !x.date && !r.date, t, a: x.amount, d, c: one && Gagyebu.catOf(t, x.memo) === '기타' ? Gagyebu.catOf(t, r.store) : Gagyebu.catOf(t, x.cat0 + ' ' + x.memo), m: x.memo, cat0: x.cat0, p: t === 'spend' ? x.pay || (one ? r.pay : '') : '', unsure: x.unsure, alt: x.alt };
+      const t0 = one ? 'spend' : clue(x) || base, t = !one && t0 === 'spend' && Gagyebu.isSaving(x.cat0 + ' ' + x.memo) ? 'save' : t0, d = Gagyebu.iso(x.date || r.date || new Date()), { dup, over } = x;
+      return { on: !dup && !over && !x.cancel && !x.voided, cancel: x.cancel, voided: x.voided, dup, over, maybe: one ? '' : x.maybe, near: x.near, guess: x.guess, noDate: !x.date && !r.date, t, a: x.amount, d, c: one && Gagyebu.catOf(t, x.memo) === '기타' ? Gagyebu.catOf(t, r.store) : Gagyebu.catOf(t, x.cat0 + ' ' + x.memo), m: x.memo, cat0: x.cat0, p: t === 'spend' ? x.pay || (one ? r.pay : '') : '', unsure: x.unsure, alt: x.alt };
     });
     many.innerHTML = '<h2 id="manyh" tabindex="-1" autofocus>사진으로 입력</h2><div class="pics"></div><p class="sum2"></p><p class="tot2"></p><button type="button" class="dup2"></button><button type="button" class="on2">체크가 꺼진 내역도 모두 체크</button><ul></ul><div class="all2"><p>모두 한꺼번에 바꾸기</p><div class="seg"></div><label class="day2">날짜 모두 바꾸기<input type="date"></label></div><div class="say2"><p>말로 바꿀 수도 있습니다.</p><div class="in2"><input autocomplete="off" aria-label="목록을 바꿀 말" placeholder="예: 모두 수입으로"><button type="button">반영</button></div><div class="got" role="status" hidden></div></div><div class="rows2"></div><p class="err2" role="alert" hidden></p><div class="acts"><button type="button">취소</button><button type="button" class="main"></button></div>';
     const q = (s) => many.querySelector(s), pics = q('.pics');
@@ -140,6 +156,7 @@
     pics.classList.toggle('two', blobs.length > 1); pics.classList.toggle('lots', blobs.length > 2);
     const warn = [];
     if (got.follow) warn.push('날짜가 없는 사진이라 바로 앞에 넣은 사진의 날짜로 했습니다. 맞는지 확인해 주세요.');
+    const kept = one ? 0 : rows.filter((x) => x.t === 'save' && !x.dup && !x.over).length; if (kept) warn.push(`펀드나 적금 같은 ${kept}건은 저축으로 넣었습니다.`);
     if (zeros) warn.push(`금액이 0원인 ${zeros}건은 뺐습니다.`);
     if (got.folded?.length) warn.push(`${got.folded.map((t) => `${t.date.getMonth() + 1}월 ${t.date.getDate()}일(${won(t.amount)})`).join(', ')}은 합계만 보이고 항목이 보이지 않아 넣지 않았습니다. 그 날짜를 펼친 사진을 넣어 주세요.`);
     if (got.failed) warn.push(`사진 ${got.failed}장은 읽지 못했습니다. 그 사진만 다시 넣어 주세요.`);
@@ -147,6 +164,9 @@
     if (one && !r.date) warn.push('날짜를 찾지 못해 오늘로 넣었습니다.');
     if (one && got.discount) warn.push('할인 금액은 빠져 있습니다. 금액을 확인해 주세요.');
     if (rows.some((x) => x.dup)) warn.push(`이미 기록한 것으로 보이는 ${rows.filter((x) => x.dup).length}건은 체크를 꺼 두었습니다.`);
+    if (rows.some((x) => x.voided)) warn.push(`취소 문자가 함께 있는 결제 ${rows.filter((x) => x.voided).length}건은 체크를 꺼 두었습니다.`);
+    if (rows.some((x) => x.cancel)) warn.push(`취소 문자 ${rows.filter((x) => x.cancel).length}건은 기록하지 않습니다. 취소된 결제를 전에 기록했다면 그 내역을 지워 주세요.`);
+    if (rows.some((x) => x.maybe)) warn.push(`${rows.filter((x) => x.maybe).length}건은 날짜와 금액이 같은 기록이 이미 있습니다. 같은 결제이면 그 줄의 "목록에서 빼기"를 눌러 주세요.`);
     if (rows.some((x) => x.near)) warn.push(`${rows.filter((x) => x.near).length}건은 같은 날 같은 내역이 이미 있습니다. 두 번 쓴 돈이 아니면 체크를 꺼 주세요.`);
     if (rows.some((x) => x.over)) warn.push(`두 사진에 겹쳐 나온 ${rows.filter((x) => x.over).length}건은 한 번만 기록하도록 체크를 꺼 두었습니다.`);
     if (rows.some((x) => x.unsure)) warn.push('"금액 확인"이 붙은 건은 사진과 비교해 주세요.');
@@ -182,9 +202,10 @@
         a.oninput = () => { const n = a.value.replace(/\D/g, '').slice(0, 13); a.value = n ? (+n).toLocaleString('ko-KR') : ''; x.a = +n; count(); };
         t.onchange = () => { x.t = t.value; x.c = Gagyebu.catOf(x.t, x.cat0 + ' ' + x.m); if (x.t !== 'spend') x.p = ''; paint(); q('.rows2').children[i].querySelector('select').focus(); };
         c.onchange = () => { x.c = c.value; };
-        if (x.unsure || x.near || x.dup || x.over || x.noDate || x.guess) {
-          const n = el('p', { className: 'chk' }, [x.dup && '이미 있는 내역', x.over && '앞 사진과 겹친 내역', x.near && '같은 내역이 있습니다. 따로 쓴 돈이면 그대로 두세요', x.unsure && (x.a ? '금액 확인' : '금액을 읽지 못했습니다'), x.noDate && '날짜 확인', x.guess && '날짜는 앞 내역을 따름'].filter(Boolean).join(', '));
+        if (x.cancel || x.voided || x.unsure || x.maybe || x.near || x.dup || x.over || x.noDate || x.guess) {
+          const n = el('p', { className: 'chk' }, [x.cancel && '취소 문자', x.voided && '취소된 결제', x.maybe && `중복일 수 있음: 같은 날 같은 금액의 "${x.maybe}"`, x.dup && '이미 있는 내역', x.over && '앞 사진과 겹친 내역', x.near && '같은 내역이 있습니다. 따로 쓴 돈이면 그대로 두세요', x.unsure && (x.a ? '금액 확인' : '금액을 읽지 못했습니다'), x.noDate && '날짜 확인', x.guess && '날짜는 앞 내역을 따름'].filter(Boolean).join(', '));
           if (x.alt) n.append(el('button', { type: 'button', textContent: `${won(x.alt)}으로`, onclick: () => { [x.a, x.alt] = [x.alt, x.a]; paint(); } }));
+          if (x.maybe || x.near) n.append(el('button', { type: 'button', textContent: '목록에서 빼기', onclick: () => { gone = [...gone, x]; rows = rows.filter((y) => y !== x); paint(); } }));
           box2.append(n);
         }
         return box2;
@@ -249,8 +270,8 @@
         const r = parseReceipt(out.text, new Date());
         if (out.got.days) { days.push(out.got); continue; }
         totals.push(...(out.got.auto && out.got.totals || []));
-        if (out.got.auto) parts.push(out.got.rows.map((x) => ({ ...x, date: x.date || (out.got.kind === 'items' ? r.date : null), pay: out.got.kind === 'items' ? r.pay : x.pay })));
-        else if (r.amount) parts.push([{ date: r.date, cat0: '', memo: r.store, amount: r.amount, type: r.type, pay: r.pay, unsure: !r.sure, alt: 0 }]);
+        if (out.got.auto) parts.push(out.got.rows.map((x) => ({ ...x, src: i, date: x.date || (out.got.kind === 'items' ? r.date : null), pay: out.got.kind === 'items' ? r.pay : x.pay })));
+        else if (r.amount) parts.push([{ src: i, date: r.date, cat0: '', memo: r.store, amount: r.amount, type: r.type, pay: r.pay, unsure: !r.sure, alt: 0, cancel: r.cancelled }]);
         else failed++;
       }
       const m = days.length ? mergeDays(days, Gagyebu.iso, lastDay) : { rows: [], totals: [], folded: [] }; totals.unshift(...m.totals);
@@ -260,6 +281,36 @@
     } finally { label = ''; if (mine === job) { stop(); box.hidden = true; $('scan').disabled = false; } }
   }
 
+  // 다른 가계부의 즐겨찾기 화면 캡처로 지출 즐겨찾기를 채운다. 사진은 휴대폰 안에서만 읽는다
+  {
+    const b = Object.assign(document.createElement('button'), { type: 'button', id: 'fvscan', className: 'wide', textContent: '캡처 사진에서 가져오기' }), f = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', multiple: true, hidden: true, id: 'fvphoto' }), p = Object.assign(document.createElement('p'), { id: 'fvmsg', className: 'sub', hidden: true }); p.setAttribute('role', 'status');
+    $('fvrows').before(b, f, p); let run = 0, w = null; const tell = (s) => { p.textContent = s; p.hidden = !s; }, end = () => { w?.terminate().catch(() => {}); w = null; b.disabled = false; };
+    $('favd').addEventListener('close', () => { run++; end(); tell(''); });
+    b.onclick = () => f.click();
+    f.onchange = async () => {
+      const files = [...f.files].slice(0, 10); f.value = ''; if (!files.length) return;
+      const mine = ++run, all = []; b.disabled = true; let failed = 0;
+      try {
+        for (const [i, file] of files.entries()) {
+          const head = files.length > 1 ? `사진 ${i + 1}/${files.length}: ` : ''; tell(head + '글자를 읽는 중입니다. 처음에는 조금 더 걸립니다.');
+          try {
+            const pic = await prep(await cropCard(file)), o = { tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' }; if (mine !== run) return;
+            const made = await reader(() => {}); if (mine !== run) { made.terminate(); return; } w = made;
+            await w.setParameters(o); const one = favRows((await w.recognize(pic)).data.text); if (mine !== run) return;
+            await w.reinitialize('kor', 1); await w.setParameters(o);
+            const c = Object.assign(document.createElement('canvas'), { width: Math.round(pic.width * .75), height: Math.round(pic.height * .75) }), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(pic, 0, 0, c.width, c.height);
+            const two = favRows((await w.recognize(c)).data.text); if (mine !== run) return;
+            for (const r of joinFavs(two, one)) if (!all.some((x) => x.m.replace(/\s/g, '') === r.m.replace(/\s/g, '') && x.a === r.a)) all.push(r);
+          } catch (e) { if (mine !== run) return; if (!window.Tesseract) throw e; failed++; }
+          w?.terminate().catch(() => {}); w = null;
+        }
+        if (all.length) gagyebuFavs(all);
+        const chk = all.filter((r) => r.check).length;
+        tell((all.length ? `${all.length}건을 찾았습니다. 사진과 비교해 이름과 금액을 확인한 뒤 저장하세요. 필요 없는 줄은 비우면 됩니다.${chk ? ` 금액이 확실하지 않은 ${chk}건은 빨간 테두리로 표시했습니다.` : ''}` : '사진에서 이름과 금액을 찾지 못했습니다. 즐겨찾기 목록이 보이는 화면을 캡처해 주세요.') + (failed ? ` 사진 ${failed}장은 읽지 못했습니다.` : ''));
+      } catch { if (mine === run) tell(navigator.onLine === false ? '처음 한 번은 인터넷이 필요합니다. 연결한 뒤 다시 해 주세요.' : '사진을 읽지 못했습니다. 잠시 뒤 다시 해 주세요.'); }
+      finally { if (mine === run) end(); }
+    };
+  }
   $('scan').onclick = () => { say(''); $('photo').click(); };
   box.lastChild.onclick = () => { job++; stop(); box.hidden = true; $('scan').disabled = false; };
   $('photo').onchange = async () => {
@@ -288,16 +339,18 @@
   const el = (t, o = {}, ...k) => { const e = Object.assign(document.createElement(t), o); e.append(...k); return e; };
   const asks = (s) => /중복|겹[치친쳐]|똑같은/.test(s) && /삭제|지워|지우|빼|없애|제거|정리|찾/.test(s) && !/\d\s?원|\d{4,}/.test(s);
   function open() {
-    const found = findDups(gagyebuAll()), lines = found.map((x) => ({ ...x, on: true }));
+    const found = findDups(gagyebuAll()), lines = found.map((x) => ({ ...x, on: false }));
     const list = el('div', { className: 'dl' }), go = el('button', { type: 'button', className: 'main' }), close = el('button', { type: 'button', textContent: found.length ? '취소' : '닫기', onclick: () => box.close() });
-    const count = () => { const n = lines.filter((x) => x.on).length; go.textContent = n ? `${n}건 삭제` : '고른 내역이 없습니다'; go.disabled = !n; };
+    const count = () => { const n = lines.filter((x) => x.on).length; go.textContent = n ? `${n}건 삭제` : '고른 내역이 없습니다'; go.disabled = !n; every.checked = n === lines.length; every.indeterminate = n > 0 && n < lines.length; };
+    const every = el('input', { type: 'checkbox', onchange: () => { for (const x of lines) x.on = x.box.checked = every.checked; count(); } });
+    if (lines.length > 1) list.append(el('label', { className: 'every' }, every, el('span', { textContent: `${lines.length}건 모두 선택` })));
     for (const x of lines) {
-      const c = el('input', { type: 'checkbox', checked: true, onchange: () => { x.on = c.checked; count(); } }), [, m, d] = x.e.d.split('-');
+      const c = x.box = el('input', { type: 'checkbox', checked: false, onchange: () => { x.on = c.checked; count(); } }), [, m, d] = x.e.d.split('-');
       list.append(el('label', {}, c, el('span', {}, `${+m}월 ${+d}일 ${x.e.m || x.e.c}`, el('small', { textContent: x.why })), el('b', { textContent: won(x.e.a) })));
     }
     go.onclick = async () => { go.disabled = true; if (await gagyebuRemove(lines.filter((x) => x.on).map((x) => x.e))) box.close(); else count(); };
     box.replaceChildren(el('h2', { id: 'duph', tabIndex: -1, autofocus: true, textContent: '중복 내역 정리' }),
-      el('p', { textContent: found.length ? `모든 달에서 ${found.length}건을 찾았습니다. 같은 내역은 한 건을 남기고 나머지만 지웁니다. 실제로 두 번 쓴 돈이면 체크를 꺼 주세요.` : '중복된 내역이 없습니다. 날짜, 금액, 내용이 모두 같은 내역을 찾습니다.' }),
+      el('p', { textContent: found.length ? `모든 달에서 ${found.length}건을 찾았습니다. 실제로 두 번 쓴 돈일 수도 있으니, 잘못 들어간 내역만 체크해 주세요. 같은 내역이 한 건은 남습니다.` : '중복된 내역이 없습니다. 날짜, 금액, 내용이 모두 같은 내역을 찾습니다.' }),
       list, el('div', { className: 'acts' }, close, ...(found.length ? [go] : [])));
     count(); box.showModal(); box.scrollTop = 0;
   }

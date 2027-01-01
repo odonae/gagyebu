@@ -283,6 +283,10 @@
     });
     cut(/@(\d+)@\s*(?:부터|에서|~|-)\s*@(\d+)@\s*(?:까지)?/g, (_, a, b) => { let [x, y] = [at[a], at[b]]; if (x > y) { if (y.getMonth() < x.getMonth() && x - y > 200 * 864e5) y = new Date(y.getFullYear() + 1, y.getMonth(), y.getDate()); else [x, y] = [y, x]; } for (let d = x; d <= y; d = addDate(d, 1)) days.add(iso(d)); });
     cut(/@(\d+)@/g, (_, a) => { days.add(iso(at[a])); });
+    const back = (n) => { const [y, m] = period(iso(day0)).split('-').map(Number); return iso(new Date(y, m - 1 - n, 1)).slice(0, 7); }, years = new Set();
+    cut(/(지지난|저저번)\s?달/g, () => { months2.add(back(2)); }); cut(/(지난|저번)\s?달/g, () => { months2.add(back(1)); });
+    cut(/올해|금년/g, () => { years.add(String(now.getFullYear())); }); cut(/작년|지난해/g, () => { years.add(String(now.getFullYear() - 1)); });
+    cut(/(이번|지난|저번)\s?주(?![가-힣])/g, (_, w) => { const mon0 = addDate(day0, -((day0.getDay() + 6) % 7) - (w === '이번' ? 0 : 7)); for (let i = 0; i < 7; i++) days.add(iso(addDate(mon0, i))); });
     if (/이번\s?달|이\s?달/.test(s)) months2.add(period(iso(day0)));
     cut(/이번\s?달|이\s?달/g, () => {});
     const sums = []; cut(/(\d[\d,]*)\s?원(?:짜리)?/g, (_, n) => { sums.push(+n.replace(/,/g, '')); });
@@ -291,13 +295,65 @@
     const STOP = /^(?:내용|내역|기록|항목|것|거|모두|전부|전체|다|싹|한꺼번에|한번에|한|번에|좀|줘|주세요|줄래|그리고|및|또|날짜|날|있는|해당|해당하는|해당되는|부분|선택|선택해서|선택한|싶어|싶다|해|해줘|해주세요|하기|하고|부터|까지|에서|랑|이랑|과|와|의|에|은|는|을|를|만|일)$/;
     const words = s.replace(/\S*(?:삭제|지워|지우|없애)[가-힣]*/g, ' ').split(/[\s,.!?~]+/).map((w) => w.trim()).filter((w) => w && !STOP.test(w))
       .map((w) => w.replace(/(?:이랑|하고|에서|으로)$/, '').replace(/(?<=.{2})(?:들|[은는을를이가의에과와랑도만])+$/, '')).filter((w) => w && !STOP.test(w) && !/^(?:내용|내역|기록|항목)/.test(w));
-    const flat = (x) => (x || '').replace(/\s/g, '').toLowerCase(), some = days.size || months2.size || sums.length || types.length || words.length;
+    const flat = (x) => (x || '').replace(/\s/g, '').toLowerCase(), some = days.size || months2.size || years.size || sums.length || types.length || words.length;
     const ids = !some && !all ? [] : entries.filter((e) => (some || period(e.d) === period(iso(day0)))
-      && (!(days.size || months2.size) || days.has(e.d) || months2.has(period(e.d))) && (!sums.length || sums.includes(e.a)) && (!types.length || types.includes(e.t))
+      && (!(days.size || months2.size || years.size) || days.has(e.d) || months2.has(period(e.d)) || years.has(e.d.slice(0, 4))) && (!sums.length || sums.includes(e.a)) && (!types.length || types.includes(e.t))
       && (!words.length || words.some((w) => flat(e.m).includes(flat(w)) || flat(e.c).split('·').includes(flat(w))))).map((e) => e.id);
-    return { ids, asked: !!(some || all) };
+    return { ids, asked: !!(some || all), words, types, sums, days: [...days].sort(), months: [...months2].sort(), years: [...years] };
+  }
+  // "스타벅스 내역 보여 줘", "12월 지출 총액 알려 줘" -> 모아 볼 내역. 묻는 말이 아니면 null
+  // sure가 거짓이면 묻는 말 없이 사용처만 말한 것이다
+  function parseFind(text, entries, now = new Date(), period = periodOf) {
+    const ASK = /보여|찾아|알려|얼마|조회|검색|모아\s?[보줘]|총액|총합|합계|내역|목록|어디(?:에|서)/;
+    if (/삭제|지워|지우(?!개)|없애|중복|겹[치친쳐]/.test(text) || (/\d\s?원/.test(text) && !/(?:보여|찾아|알려|조회|검색)[가-힣\s]*[?.!]?\s*$/.test(text))) return null;
+    const sure = ASK.test(text);
+    const s = (' ' + text + ' ').replace(/(지출|저축|수입)(?:\s?(?:했|한|하)[가-힣]*|액)/g, '$1 ').replace(/(?:벌었|벌은|번\s?돈|들어온)[가-힣]*/g, ' 수입 ').replace(/(?:모았|모은)[가-힣]*/g, ' 저축 ')
+      .replace(/(?:썼|쓴\s|소비|사용(?:한|했))[가-힣]*/g, ' 지출 ').replace(/지출\s*처|사용\s*처/g, ' ')
+      .replace(/(\d\s?월|[가-힣]\s?달|올해|작년)\s?(?:달|쯤|경|분|치|중|동안)(?=[\s에의은는을]|$)/g, '$1 ')
+      .replace(/(?:보여|찾아|알려|조회|검색|모아)[가-힣]*(?:\s?(?:줘|주세요|줄래|봐|볼래|보자))?|얼마[가-힣]*|총액|총합|합계|총(?=\s)|금액|내역서?|목록|기록|어디[가-힣]*|돈(?=[\s을은이])|까지|에서|했지|했어|했니|이지|이야|인지|궁금[가-힣]*|[?!.]/g, ' ')
+      .replace(/(?:^|\s)(?:이|은|는|을|를|의|에|도|만|나|나는|내가|내|좀|다|모두|전부|전체|씩|정도|쯤|줘|봐|해|해줘|해주세요)(?=\s|$)/g, ' ').replace(/(?:^|\s)(?:은|는|을|를|의|에|도|만)(?=\s|$)/g, ' ');
+    const p = parsePick(s + ' 지워', entries, now, period); if (!p) return null;
+    if (sure ? !p.asked : !p.words.length || !p.ids.length || /\d/.test(s)) return null;
+    return { ...p, sure };
   }
   const addDate = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
-  root.Gagyebu = { parseNote, parsePick, dueDates, prevRange, addDays, parseText, catOf, CATS, iso, periodOf, periodRange, START_DAY };
+  // 다른 앱의 지출 목록에 섞여 있는 저축. 찾은 돈, 이자, 보험, 이름이 비슷한 가게는 뺀다
+  const isSaving = (s) => /펀드|적금|예금(?!주)|청약|주식(?!회사)|etf|저축(?!은행)/i.test(s) && !/이자|해지|만기|환매|배당|수수료|대출|보험|크라우드/.test(s);
+  // 지출 추이에서 줄일 만한 곳을 찾는다. 고정비, 의료, 경조사, 교육은 권하지 않고, 어쩌다 한 번 쓴 큰돈은 뺀다.
+  // opt: {month, today, start, budgets} -> {month, hist, until, tips:[{kind, name, now, was, n, budget, save, ids}], fixed:{sum, ids}, once:{sum, ids}, total, etc}
+  function findCuts(entries, { month, today, start = START_DAY, budgets = {} }) {
+    const spend = entries.filter((e) => e.t === 'spend'), prev = (p, n = 1) => { const [y, m] = p.split('-').map(Number); return iso(new Date(y, m - 1 - n, 1)).slice(0, 7); };
+    const diff = (a, b) => Math.round((day(b) - day(a)) / 864e5), inside = (p, until) => { const [a, b] = periodRange(p, start), z = until && until < b ? until : b; return spend.filter((e) => e.d >= a && e.d <= z); };
+    let [a, b] = periodRange(month, start), live = today >= a && today < b;
+    // 달이 막 시작해 볼 것이 적으면 지난달 전체로 본다
+    if (live && (diff(a, today) < 6 || inside(month, today).length < 5) && inside(prev(month)).length >= 5) { month = prev(month); [a, b] = periodRange(month, start); live = false; }
+    const until = live ? today : b, len = diff(a, b) + 1, gone = diff(a, until) + 1, now = inside(month, until), first = spend.reduce((m, e) => (e.d < m ? e.d : m), '9999');
+    // 기록을 시작한 달처럼 앞부분이 빈 달은 비교에 쓰지 않는다
+    const past = [1, 2, 3].map((n) => prev(month, n)).filter((p) => { const [x] = periodRange(p, start); return first <= addDays(x, 4) && inside(p).length >= 5; }).map((p) => { const [x, z] = periodRange(p, start), u = live ? addDays(x, gone - 1) : z; return inside(p, u); });
+    const SKIP = ['의료', '경조사·선물', '교육'], flat = (s) => (s || '').replace(/[\s\d\-.]/g, '');
+    const isFixed = (e) => e.c === '주거·통신' || /^efix/.test(e.id) || /보험|월세|관리비|통신비|대출|회비|정기결제/.test(e.m || ''), old = new Set(past.flat().map((e) => flat(e.m)));
+    const isOnce = (e) => e.a >= 100000 && ['쇼핑', '생활', '문화·여가', '기타', '교통'].includes(e.c) && !old.has(flat(e.m));
+    const sum = (xs) => xs.reduce((n, e) => n + e.a, 0), ids = (xs) => xs.map((e) => e.id), fixed = now.filter(isFixed), once = now.filter((e) => !isFixed(e) && !SKIP.includes(e.c) && isOnce(e));
+    const use = now.filter((e) => !isFixed(e) && !SKIP.includes(e.c) && !isOnce(e)), cats = [...new Set(use.map((e) => e.c))], found = [], won100 = (n) => Math.round(n / 100) * 100;
+    for (const c of cats) {
+      const xs = use.filter((e) => e.c === c), n = sum(xs), limit = budgets[c];
+      if (past.length) { const was = Math.round(sum(past.flat().filter((e) => e.c === c && !isFixed(e))) / past.length), up = n - was; if (up >= 10000 && up >= was * .2) found.push({ kind: 'up', cat: c, name: c, now: n, was, save: won100(up), ids: ids(xs) }); }
+      if (limit > 0) { const all = sum(now.filter((e) => e.c === c)), guess = live && gone >= 7 ? Math.round(all / gone * len) : all; if (all > limit || guess >= limit * 1.1) found.push({ kind: all > limit ? 'over' : 'pace', cat: c, name: c, now: all, budget: limit, save: won100(Math.max(all, guess) - limit), ids: ids(now.filter((e) => e.c === c)) }); }
+    }
+    // 한 번은 적지만 자주 써서 모인 돈
+    const often = (name, xs, min, cat) => { if (xs.length >= min && sum(xs) >= 20000) { const one = sum(xs) / xs.length, k = Math.max(1, Math.round(xs.length / 4)); found.push({ kind: 'often', cat, name, now: sum(xs), n: xs.length, less: k, save: won100(one * k), ids: ids(xs) }); } };
+    const small = use.filter((e) => e.a <= 30000);
+    for (const c of ['카페·간식', '쇼핑', '생활', '문화·여가']) often(c, small.filter((e) => e.c === c), 6, c);
+    often('택시', small.filter((e) => /택시/.test(e.m || '')), 4, '교통'); often('배달', small.filter((e) => /배달|배민|요기요|쿠팡이츠|치킨|피자/.test(e.m || '')), 4, '식비');
+    // 비교할 달이 없으면 많이 쓴 항목을 알려 준다
+    if (!past.length) for (const c of cats) { const xs = use.filter((e) => e.c === c); if (c !== '기타' && sum(xs) >= 30000) found.push({ kind: 'big', cat: c, name: c, now: sum(xs), n: xs.length, save: won100(sum(xs) * .1), ids: ids(xs) }); }
+    // 같은 항목은 한 가지만. 늘어난 것과 예산을 먼저, 많이 줄일 수 있는 것부터
+    const rank = { over: 0, pace: 0, up: 0, often: 1, big: 2 }, tips = [];
+    for (const t of found.sort((x, y) => rank[x.kind] - rank[y.kind] || y.save - x.save)) if (tips.length < 3 && !tips.some((x) => x.cat === t.cat)) tips.push(t);
+    tips.sort((x, y) => y.save - x.save);
+    const etc = sum(now.filter((e) => e.c === '기타')), all = sum(now);
+    return { month, live, until, hist: past.length, count: now.length, tips, total: sum(tips.map((t) => ({ a: t.save }))), fixed: { sum: sum(fixed), ids: ids(fixed) }, once: { sum: sum(once), ids: ids(once) }, etc: all && etc / all >= .3 ? etc : 0 };
+  }
+  root.Gagyebu = { findCuts, isSaving, parseNote, parsePick, parseFind, dueDates, prevRange, addDays, parseText, catOf, CATS, iso, periodOf, periodRange, START_DAY };
 })(typeof window === 'undefined' ? module.exports : window);

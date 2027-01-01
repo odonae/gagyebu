@@ -1,7 +1,7 @@
 // 설치형 앱에만 들어가는 부분: 오프라인 실행, 설치 안내, 마이크 버튼
 {
   const $ = (i) => document.getElementById(i);
-  const VERSION = '16', DAY = '2027년 1월 1일';
+  const VERSION = '19', DAY = '2027년 1월 1일';
   if ('serviceWorker' in navigator) {
     const sw = navigator.serviceWorker, main = document.querySelector('main');
     let had = !!sw.controller, changed = false, regd;
@@ -118,7 +118,7 @@
       document.addEventListener('visibilitychange', () => document.hidden && quit());
       return { mic, msg, quit };
     };
-    const main = gagyebuMic('눌러서 말하기', (t) => { $('text').value = t; $('text').dispatchEvent(new Event('input', { bubbles: true })); }, () => $('add').focus());
+    const main = gagyebuMic('눌러서 말하기', (t) => { $('text').value = t; $('text').dispatchEvent(new Event('input', { bubbles: true })); }, () => { if (window.gagyebuIsFind?.()) $('say').requestSubmit(); else $('add').focus(); });
     main.mic.id = 'mic'; main.msg.id = 'mmsg';
     $('say').after(main.mic, main.msg);
     document.querySelector('#help .hint').hidden = true;
