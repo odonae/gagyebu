@@ -1,7 +1,7 @@
 // 설치형 앱에만 들어가는 부분: 오프라인 실행, 설치 안내, 마이크 버튼
 {
   const $ = (i) => document.getElementById(i);
-  const VERSION = '19', DAY = '2027년 1월 1일';
+  const VERSION = '20', DAY = '2027년 1월 1일';
   if ('serviceWorker' in navigator) {
     const sw = navigator.serviceWorker, main = document.querySelector('main');
     let had = !!sw.controller, changed = false, regd;
@@ -104,17 +104,38 @@
         aborted: '',
       };
       show(false);
-      mic.onclick = () => {
-        if (rec) { rec.stop(); return; }
-        const r = new SR();
-        let heard = false, failed = false;
-        r.lang = 'ko-KR'; r.interimResults = true; r.continuous = false;
-        r.onresult = (e) => { if (rec !== r) return; heard = true; put([...e.results].map((x) => x[0].transcript).join(' ').trim()); };
-        r.onerror = (e) => { failed = true; say(WHY[e.error] ?? useKeyboard); };
-        r.onend = () => { if (rec !== r) return; rec = null; show(false); if (heard) { say(''); done(); } else if (!failed) say(WHY['no-speech']); };
-        try { r.start(); rec = r; say(''); show(true); } catch { say(useKeyboard); }
+      // 휴대폰은 말을 잠깐만 쉬어도 듣기를 끝낸다. 그때마다 다시 켜서, 정한 시간 동안 조용할 때까지 이어 듣는다
+      const FIRST = 10000, QUIET = 5000, MOST = 90000;
+      let said = [], now = '', last = 0, began = 0, timer = 0, heard = false, closing = false;
+      // 마지막 말이 다 글자로 바뀔 시간을 잠깐 준다
+      const finish = () => { if (!rec || closing) return; closing = true; const r = rec; setTimeout(() => { if (rec === r) end(); }, 1200); if (r.stop) r.stop(); else end(); };
+      const end = (why) => {
+        clearInterval(timer); const r = rec; rec = null; show(false); try { r?.abort(); } catch {}
+        if (heard) { say(''); done(); } else say(why ?? WHY['no-speech']);
       };
-      const quit = () => { if (rec) { const r = rec; rec = null; show(false); r.abort(); } };
+      const listen = () => {
+        const r = new SR(), at = Date.now(); let err = '';
+        r.lang = 'ko-KR'; r.interimResults = true; r.continuous = false;
+        r.onresult = (e) => { if (rec !== r) return; const t = [...e.results].map((x) => x[0].transcript).join(' ').trim(); if (!t) return; if (t !== now) last = Date.now(); now = t; heard = true; put([...said, now].join(' ')); };
+        r.onerror = (e) => { err = e.error; };
+        r.onend = () => {
+          if (rec !== r) return;
+          if (now) { said.push(now); now = ''; }
+          if (closing) return end();
+          if (err && err !== 'no-speech') return end(WHY[err] ?? useKeyboard);
+          // 켜자마자 꺼지면 잠시 쉬었다가 다시 켠다
+          rec = { abort() {} }; const wait = rec; setTimeout(() => { if (rec === wait) try { listen(); } catch { end(useKeyboard); } }, Date.now() - at < 400 ? 600 : 50);
+        };
+        r.start(); rec = r;
+      };
+      mic.onclick = () => {
+        if (rec) return finish();
+        closing = false; said = []; now = ''; heard = false; began = last = Date.now();
+        try { listen(); } catch { rec = null; say(useKeyboard); return; }
+        say('잠깐 쉬어도 계속 듣습니다. 다 말했으면 버튼을 누르세요.'); show(true);
+        timer = setInterval(() => { const t = Date.now(); if (rec && (t - last > (heard ? QUIET : FIRST) || t - began > MOST)) finish(); }, 250);
+      };
+      const quit = () => { if (rec) { const r = rec; rec = null; clearInterval(timer); say(''); show(false); r.abort(); } };
       document.addEventListener('visibilitychange', () => document.hidden && quit());
       return { mic, msg, quit };
     };

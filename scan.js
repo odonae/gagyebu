@@ -284,7 +284,7 @@
   // 다른 가계부의 즐겨찾기 화면 캡처로 지출 즐겨찾기를 채운다. 사진은 휴대폰 안에서만 읽는다
   {
     const b = Object.assign(document.createElement('button'), { type: 'button', id: 'fvscan', className: 'wide', textContent: '캡처 사진에서 가져오기' }), f = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', multiple: true, hidden: true, id: 'fvphoto' }), p = Object.assign(document.createElement('p'), { id: 'fvmsg', className: 'sub', hidden: true }); p.setAttribute('role', 'status');
-    $('fvrows').before(b, f, p); let run = 0, w = null; const tell = (s) => { p.textContent = s; p.hidden = !s; }, end = () => { w?.terminate().catch(() => {}); w = null; b.disabled = false; };
+    document.querySelector('.fvhead').before(b, f, p); let run = 0, w = null; const tell = (s) => { p.textContent = s; p.hidden = !s; }, end = () => { w?.terminate().catch(() => {}); w = null; b.disabled = false; };
     $('favd').addEventListener('close', () => { run++; end(); tell(''); });
     b.onclick = () => f.click();
     f.onchange = async () => {
