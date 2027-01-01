@@ -5,3 +5,8 @@
 #install{padding-block:12px;border-bottom:1px solid var(--line);font-size:15px}
 #install p{margin:0 0 8px}
 #newver{width:100%;margin-top:16px}
+#scan{width:100%;min-height:52px;margin-top:8px;font-weight:700;background:var(--box);border-radius:14px;border-color:transparent;display:flex;align-items:center;justify-content:center;gap:10px}#scan svg{width:24px;height:24px;flex:none}#scan:disabled{opacity:.6}
+#scanning{background:var(--box);border-radius:14px;padding:14px;margin-top:8px}#scanning p{margin:0 0 8px;font-size:15px}#scanning>i{display:block;height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-bottom:10px}#scanning i i{display:block;height:100%;background:var(--ink)}
+#scanmsg{margin:8px 0 0;font-size:15px}
+#ex img{display:block;width:100%;max-height:180px;object-fit:cover;object-position:top;border-radius:10px;border:1px solid var(--line)}#ex img.full{max-height:none}
+#ex p{margin:8px 0;font-size:15px}#ex ul{margin:0 0 8px;padding-inline-start:1.2em;font-size:15px;color:var(--spend)}#ex .eg{margin-bottom:12px}

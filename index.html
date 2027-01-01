@@ -144,7 +144,7 @@ dialog label.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-s
 <dialog id="sheet" aria-labelledby="sh"><div class="shead"><div class="stop"><h2 id="sh"></h2><button type="button" id="sclose">닫기</button></div>
 <div class="seg" id="stype"></div><div class="stot"><span id="scount"></span><b id="stotal"></b></div>
 <div class="sort" id="ssort"></div></div><div id="slist"></div></dialog>
-<dialog id="dlg" aria-labelledby="dh"><form id="ed"><h2 id="dh">내역 고치기</h2><div class="seg" id="etype"></div>
+<dialog id="dlg" aria-labelledby="dh"><form id="ed"><h2 id="dh">내역 고치기</h2><div id="ex" hidden></div><div class="seg" id="etype"></div>
 <label>금액(원)<input id="eamt" inputmode="numeric" required></label>
 <label>날짜<input id="edate" type="date" required></label>
 <label>항목<select id="ecat"></select></label>
@@ -282,13 +282,20 @@ $('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);$('find').oninput=d
 $('only').onclick=e=>{const b=e.target.closest('[data-o]');if(b){only=b.dataset.o;draw();$('only').querySelector('[aria-pressed=true]').focus()}};
 
 function drawEdit(cat){$('etype').innerHTML=segs(etype,0);const l=[...CATS[etype]];if(cat&&!l.includes(cat))l.push(cat);$('ecat').innerHTML=l.map(c=>`<option>${esc(c)}</option>`).join('');if(cat)$('ecat').value=cat;ext('e',etype)}
-$('list').onclick=$('slist').onclick=e=>{const b=e.target.closest('[data-id]');if(!b||!store)return;editing=all().find(x=>x.id===b.dataset.id);if(!editing)return;
-  etype=editing.t;drawEdit(editing.c);$('eamt').value=editing.a.toLocaleString('ko-KR');$('edate').value=editing.d;$('ememo').value=editing.m||'';$('eat').textContent=editing.at?'입력한 때: '+new Date(editing.at).toLocaleString('ko-KR',{dateStyle:'long',timeStyle:'short'}):'';fill('e',editing);$('eq').checked=quicks().some(q=>q.key===qkey(editing));$('dlg').showModal()};
+$('list').onclick=$('slist').onclick=e=>{const b=e.target.closest('[data-id]');if(!b||!store)return;openEdit(all().find(x=>x.id===b.dataset.id))};
+// extra가 있으면 새 내역(사진으로 입력). extra는 창 위쪽에 보여 줄 내용이다.
+let fresh=false;
+function openEdit(e0,extra){if(!e0||!store)return;editing=e0;fresh=!!extra;$('dh').textContent=fresh?'사진으로 입력':'내역 고치기';$('ex').hidden=!fresh;$('ex').replaceChildren(...(extra?[extra]:[]));$('edel').hidden=fresh;$('ed').querySelector('.main').textContent=fresh?'기록':'저장';
+  etype=editing.t;drawEdit(editing.c);$('eamt').value=editing.a?editing.a.toLocaleString('ko-KR'):'';$('eamt').setCustomValidity(editing.a?'':'금액을 입력해 주세요');$('edate').value=editing.d;$('ememo').value=editing.m||'';$('eat').textContent=editing.at&&!fresh?'입력한 때: '+new Date(editing.at).toLocaleString('ko-KR',{dateStyle:'long',timeStyle:'short'}):'';fill('e',editing);$('eq').checked=quicks().some(q=>q.key===qkey(editing));$('dlg').showModal()}
+// 사진으로 입력(scan.js)이 쓴다
+window.gagyebuNew=(e,extra)=>openEdit({id:newId(),t:'spend',a:0,d:today(),m:'',p:'',g:'',...e,c:catOf(e.t||'spend',e.m||'')==='기타'?catOf(e.t||'spend',e.src||''):catOf(e.t||'spend',e.m||''),src:undefined},extra||document.createElement('p'));
+window.gagyebuSame=(d,a)=>all().find(e=>e.d===d&&e.a===a);
 $('etype').onclick=e=>{const b=e.target.closest('[data-t]');if(b&&b.dataset.t!==etype){etype=b.dataset.t;drawEdit(catOf(etype,$('ememo').value))}};
 $('eamt').oninput=()=>{const n=$('eamt').value.replace(/\D/g,'').slice(0,13);$('eamt').value=n?(+n).toLocaleString('ko-KR'):'';$('eamt').setCustomValidity(+n?'':'금액을 입력해 주세요')};
 $('ecancel').onclick=()=>$('dlg').close();
 $('ed').onsubmit=async e=>{e.preventDefault();const old=editing,n={...old,t:etype,a:+$('eamt').value.replace(/\D/g,''),d:$('edate').value,c:$('ecat').value,m:$('ememo').value.trim(),...picked('e',etype)};
   if(!n.a||!clean(n))return;
+  if(fresh){const{src,...x}=n;x.at=Date.now();try{await change(x);if($('eq').checked)await qsave(x,1);$('dlg').close();month=periodOf(x.d);draw();toast(`${NAME[x.t]} ${won(x.a)} 기록했습니다${overNote([x])}`,()=>remove(x))}catch(q){$('dlg').close();fail(q)}return}
   try{await change(n,old.d.slice(0,7));await pin(old,n,$('eq').checked);$('dlg').close();toast('고쳤습니다',()=>change(old,n.d.slice(0,7)))}catch(x){$('dlg').close();fail(x)}};
 $('edel').onclick=async()=>{const old=editing;$('dlg').close();try{await remove(old);toast(`${won(old.a)} 내역을 지웠습니다`,()=>change(old))}catch(x){fail(x)}};
 
@@ -489,4 +496,6 @@ draw();lock();
 })().catch(()=>note('기록을 불러오지 못했습니다. 페이지를 다시 열어 주세요.'));
 }
 </script><script src="pwa.js"></script>
+<script src="receipt.js"></script>
+<script src="scan.js"></script>
 </body></html>
