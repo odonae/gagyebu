@@ -1,7 +1,22 @@
 // 설치형 앱에만 들어가는 부분: 오프라인 실행, 설치 안내, 마이크 버튼
 {
   const $ = (i) => document.getElementById(i);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) {
+    const sw = navigator.serviceWorker, had = !!sw.controller;
+    sw.register('sw.js').then((reg) => {
+      const check = () => reg.update().catch(() => {});
+      check();
+      document.addEventListener('visibilitychange', () => document.hidden || check());
+    }).catch(() => {});
+    // 쓰던 중에 화면이 바뀌지 않도록, 새 버전은 사람이 눌렀을 때 적용한다
+    sw.addEventListener('controllerchange', () => {
+      if (!had || $('newver')) return;
+      const b = document.createElement('button');
+      b.type = 'button'; b.id = 'newver'; b.className = 'main'; b.textContent = '새 버전이 있습니다. 눌러서 적용';
+      b.onclick = () => location.reload();
+      document.querySelector('main').prepend(b);
+    });
+  }
   navigator.storage?.persist?.().catch(() => {});
 
   // 설치 안내

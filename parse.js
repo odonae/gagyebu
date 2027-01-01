@@ -137,15 +137,23 @@
   }
 
   const VERB = /(썼|썻|쓴|씀|샀|결제|먹었|먹음|마셨|지출|구매했|구입|긁|주문했|시켰|받았|받음|들어왔|들어옴|들어갔|벌었|입금|저축했|저축함|저축하|저금했|모았|투자했|냈|줬|보냈|나갔|탔|충전했|지불|계산했|이체|송금했|넣었|부었|했어|했다|했음|했습|했고|했지|생겼|들었|봤|됐)/;
+  // 결제 수단. "카드값", "현금영수증", "카드지갑"은 결제 수단이 아니다.
+  function payOf(s) {
+    const t = s.replace(/[.!?~,]/g, ' ');
+    if (/(?:^|\s)\S*(?:카드|페이)(?:로|으로)(?=\s|$)|(?:^|\s)\S*카드\s?(?:결제|긁)|(?:^|\s)(?:신용|체크)?카드(?=\s|$)/.test(t)) return 'card';
+    if (/(?:^|\s)현금(?:으로)?(?=\s|$|결제)/.test(t)) return 'cash';
+    if (/계좌 ?이체|이체|송금/.test(t)) return 'bank';
+    return '';
+  }
   const batchim = (c) => { const n = c.charCodeAt(0) - 0xac00; return n >= 0 && n < 11172 && n % 28 > 0; };
   function memoOf(s) {
-    const w = s.replace(/[.!?~,]+/g, ' ').split(/\s+/).filter((t) => t && !VERB.test(t) && !/^(을|를|이|가|에|은|는|으로|로|총|약|한|정도|나|내가|나는|그리고|또|돈|돈을)$/.test(t));
+    const w = s.replace(/[.!?~,]+/g, ' ').split(/\s+/).filter((t) => t && !/^(?:(?:신용|체크)?카드(?:로)?|현금(?:으로)?)$/.test(t) && !VERB.test(t) && !/^(을|를|이|가|에|은|는|으로|로|총|약|한|정도|나|내가|나는|그리고|또|돈|돈을)$/.test(t));
     if (!w.length) return '';
     let t = w[w.length - 1].replace(/^(월급|용돈|이자|보너스|급여)[이가]$/, '$1').replace(/(에서|으로|한테)$/, '');
     const c = t.slice(-1), p = t.slice(-2, -1);
     if (t.length > 1 && (c === '에' || (/[을은]/.test(c) && batchim(p)) || (/[를는]/.test(c) && !batchim(p)))) t = t.slice(0, -1);
     w[w.length - 1] = t;
-    return w.join(' ').slice(0, 60);
+    return w.join(' ').replace(/(\S(?:카드|페이))로(?=\s|$)/g, '$1').slice(0, 60);
   }
 
   function clauses(text) {
@@ -179,22 +187,46 @@
     for (let i = out.length - 1; i >= 0; i--) {
       const e = out[i];
       e.type = typeOf(e.src);
+      e.pay = payOf(e.src) || (out[i + 1] && !VERB.test(e.src) ? out[i + 1].pay : '');
       // "커피 4500원이랑 점심 9000원 썼어": 동사 없는 앞 항목은 뒤 항목의 분류를 따른다
       if (!e.type && out[i + 1] && !NOT_DONE.test(e.src)) e.type = out[i + 1].type;
     }
-    return out.map((e) => ({ type: e.type, amount: e.amount, date: e.date || iso(now), cat: catOf(e.type, e.src), memo: memoOf(e.memoSrc), src: e.src }));
+    return out.map((e) => ({ type: e.type, amount: e.amount, date: e.date || iso(now), cat: catOf(e.type, e.src), memo: memoOf(e.memoSrc), pay: e.type === 'spend' ? e.pay : '', src: e.src }));
   }
 
-  // 가계부의 한 달은 17일부터 다음 달 16일까지. 1월 16일 -> '2026-12', 1월 17일 -> '2027-01'
+  // 가계부의 한 달은 start일부터 다음 달 start-1일까지이고, 시작하는 달의 이름을 쓴다.
+  // start가 17이면 1월 16일 -> '2026-12', 1월 17일 -> '2027-01'. start는 모든 달에 있는 1~28.
   const START_DAY = 17;
-  function periodOf(date) {
+  function periodOf(date, start = START_DAY) {
     const [y, m, d] = date.split('-').map(Number);
-    return iso(new Date(y, m - 1 - (d < START_DAY ? 1 : 0), 1)).slice(0, 7);
+    return iso(new Date(y, m - 1 - (d < start ? 1 : 0), 1)).slice(0, 7);
   }
-  function periodRange(p) {
+  function periodRange(p, start = START_DAY) {
     const [y, m] = p.split('-').map(Number);
-    return [iso(new Date(y, m - 1, START_DAY)), iso(new Date(y, m, START_DAY - 1))];
+    return [iso(new Date(y, m - 1, start)), iso(new Date(y, m, start - 1))];
   }
 
-  root.Gagyebu = { parseText, catOf, CATS, iso, periodOf, periodRange };
+  const day = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const addDays = (s, n) => { const d = day(s); d.setDate(d.getDate() + n); return iso(d); };
+  // 매달 n일 중에서 after 다음 날부터 until까지의 날짜. 31일이 없는 달은 말일로 한다.
+  function dueDates(n, after, until) {
+    const out = [], a = day(after);
+    for (let i = 0; i < 1200; i++) {
+      const last = new Date(a.getFullYear(), a.getMonth() + i + 1, 0);
+      const d = iso(new Date(last.getFullYear(), last.getMonth(), Math.min(n, last.getDate())));
+      if (d > until) break;
+      if (d > after) out.push(d);
+    }
+    return out;
+  }
+  // 지난달 기간의 시작과, 비교할 마지막 날. today가 이번 기간 안이면 같은 날수까지만 센다.
+  function prevRange(p, start, today, whole) {
+    const [a, b] = periodRange(p, start), [y, m] = p.split('-').map(Number);
+    const [pa, pb] = periodRange(iso(new Date(y, m - 2, 1)).slice(0, 7), start);
+    if (whole || today < a || today >= b) return [pa, pb];
+    const e = addDays(pa, Math.round((day(today) - day(a)) / 864e5));
+    return [pa, e < pb ? e : pb];
+  }
+
+  root.Gagyebu = { dueDates, prevRange, addDays, parseText, catOf, CATS, iso, periodOf, periodRange, START_DAY };
 })(typeof window === 'undefined' ? module.exports : window);
