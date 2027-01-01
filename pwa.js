@@ -40,37 +40,42 @@
   // 마이크: 들은 말을 입력칸에 넣고, 저장은 사람이 확인하고 누른다
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (SR) {
-    const mic = document.createElement('button'), msg = document.createElement('p');
-    mic.type = 'button'; mic.id = 'mic';
-    mic.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span></span>';
-    msg.id = 'mmsg'; msg.setAttribute('role', 'status'); msg.hidden = true;
-    $('say').after(mic, msg);
+    // 말하기 버튼 하나를 만든다. put은 들은 말을 받을 때마다, done은 다 들었을 때 부른다.
+    const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span></span>';
+    window.gagyebuMic = (label, put, done) => {
+      const mic = document.createElement('button'), msg = document.createElement('p');
+      mic.type = 'button'; mic.className = 'mic'; mic.innerHTML = ICON;
+      msg.className = 'mmsg'; msg.setAttribute('role', 'status'); msg.hidden = true;
+      const say = (s) => { msg.textContent = s; msg.hidden = !s; };
+      let rec = null;
+      const show = (on) => { mic.setAttribute('aria-pressed', on); mic.lastChild.textContent = on ? '듣고 있습니다. 누르면 끝' : label; };
+      const useKeyboard = '음성 인식을 쓸 수 없습니다. 입력칸을 누르고 키보드의 마이크를 써 주세요.';
+      const WHY = {
+        'not-allowed': '마이크 사용이 막혀 있습니다. 휴대폰 설정에서 허용하거나 키보드의 마이크를 써 주세요.',
+        'no-speech': '말소리를 듣지 못했습니다. 다시 눌러 말해 주세요.',
+        network: '음성 인식에는 인터넷이 필요합니다. 지금은 글자로 입력해 주세요.',
+        aborted: '',
+      };
+      show(false);
+      mic.onclick = () => {
+        if (rec) { rec.stop(); return; }
+        const r = new SR();
+        let heard = false, failed = false;
+        r.lang = 'ko-KR'; r.interimResults = true; r.continuous = false;
+        r.onresult = (e) => { if (rec !== r) return; heard = true; put([...e.results].map((x) => x[0].transcript).join(' ').trim()); };
+        r.onerror = (e) => { failed = true; say(WHY[e.error] ?? useKeyboard); };
+        r.onend = () => { if (rec !== r) return; rec = null; show(false); if (heard) { say(''); done(); } else if (!failed) say(WHY['no-speech']); };
+        try { r.start(); rec = r; say(''); show(true); } catch { say(useKeyboard); }
+      };
+      const quit = () => { if (rec) { const r = rec; rec = null; show(false); r.abort(); } };
+      document.addEventListener('visibilitychange', () => document.hidden && quit());
+      return { mic, msg, quit };
+    };
+    const main = gagyebuMic('눌러서 말하기', (t) => { $('text').value = t; $('text').dispatchEvent(new Event('input', { bubbles: true })); }, () => $('add').focus());
+    main.mic.id = 'mic'; main.msg.id = 'mmsg';
+    $('say').after(main.mic, main.msg);
     document.querySelector('#help .hint').hidden = true;
-    const say = (s) => { msg.textContent = s; msg.hidden = !s; };
-    let rec = null;
-    const show = (on) => { mic.setAttribute('aria-pressed', on); mic.lastChild.textContent = on ? '듣고 있습니다. 누르면 끝' : '눌러서 말하기'; };
-    const put = (t) => { $('text').value = t; $('text').dispatchEvent(new Event('input', { bubbles: true })); };
-    const useKeyboard = '음성 인식을 쓸 수 없습니다. 입력칸을 누르고 키보드의 마이크를 써 주세요.';
-    const WHY = {
-      'not-allowed': '마이크 사용이 막혀 있습니다. 휴대폰 설정에서 허용하거나 키보드의 마이크를 써 주세요.',
-      'no-speech': '말소리를 듣지 못했습니다. 다시 눌러 말해 주세요.',
-      network: '음성 인식에는 인터넷이 필요합니다. 지금은 글자로 입력해 주세요.',
-      aborted: '',
-    };
-    show(false);
-    mic.onclick = () => {
-      if (rec) { rec.stop(); return; }
-      const r = new SR();
-      let heard = false, failed = false;
-      r.lang = 'ko-KR'; r.interimResults = true; r.continuous = false;
-      r.onresult = (e) => { if (rec !== r) return; heard = true; put([...e.results].map((x) => x[0].transcript).join(' ').trim()); };
-      r.onerror = (e) => { failed = true; say(WHY[e.error] ?? useKeyboard); };
-      r.onend = () => { if (rec !== r) return; rec = null; show(false); if (heard) { say(''); $('add').focus(); } else if (!failed) say(WHY['no-speech']); };
-      try { r.start(); rec = r; say(''); show(true); } catch { say(useKeyboard); }
-    };
-    // 듣는 중에 저장하거나 앱을 벗어나면 듣기를 끝낸다
-    const quit = () => { if (rec) { const r = rec; rec = null; show(false); r.abort(); } };
-    $('say').addEventListener('submit', quit, true);
-    document.addEventListener('visibilitychange', () => document.hidden && quit());
+    // 듣는 중에 저장하면 듣기를 끝낸다
+    $('say').addEventListener('submit', main.quit, true);
   }
 }

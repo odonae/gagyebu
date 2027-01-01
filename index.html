@@ -289,6 +289,8 @@ function openEdit(e0,extra){if(!e0||!store)return;editing=e0;fresh=!!extra;$('dh
   etype=editing.t;drawEdit(editing.c);$('eamt').value=editing.a?editing.a.toLocaleString('ko-KR'):'';$('eamt').setCustomValidity(editing.a?'':'금액을 입력해 주세요');$('edate').value=editing.d;$('ememo').value=editing.m||'';$('eat').textContent=editing.at&&!fresh?'입력한 때: '+new Date(editing.at).toLocaleString('ko-KR',{dateStyle:'long',timeStyle:'short'}):'';fill('e',editing);$('eq').checked=quicks().some(q=>q.key===qkey(editing));$('dlg').showModal()}
 // 사진으로 입력(scan.js)이 쓴다
 window.gagyebuNew=(e,extra)=>openEdit({id:newId(),t:'spend',a:0,d:today(),m:'',p:'',g:'',...e,c:catOf(e.t||'spend',e.m||'')==='기타'?catOf(e.t||'spend',e.src||''):catOf(e.t||'spend',e.m||''),src:undefined},extra||document.createElement('p'));
+window.gagyebuForm={get:()=>({t:etype,a:+$('eamt').value.replace(/\D/g,''),d:$('edate').value,c:$('ecat').value,m:$('ememo').value.trim(),...picked('e',etype)}),
+  set(o){etype=o.t;drawEdit(o.c);fill('e',o);$('eamt').value=o.a?String(o.a):'';$('eamt').oninput();$('edate').value=o.d;$('ememo').value=o.m}};
 window.gagyebuSame=(d,a)=>all().find(e=>e.d===d&&e.a===a);
 $('etype').onclick=e=>{const b=e.target.closest('[data-t]');if(b&&b.dataset.t!==etype){etype=b.dataset.t;drawEdit(catOf(etype,$('ememo').value))}};
 $('eamt').oninput=()=>{const n=$('eamt').value.replace(/\D/g,'').slice(0,13);$('eamt').value=n?(+n).toLocaleString('ko-KR'):'';$('eamt').setCustomValidity(+n?'':'금액을 입력해 주세요')};

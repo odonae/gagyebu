@@ -194,6 +194,34 @@
     return out.map((e) => ({ type: e.type, amount: e.amount, date: e.date || iso(now), cat: catOf(e.type, e.src), memo: memoOf(e.memoSrc), pay: e.type === 'spend' ? e.pay : '', src: e.src }));
   }
 
+  // 사진 내용을 보완하는 말. 말에 나온 것만 채우고 나머지는 null로 둔다.
+  // "친구들이랑 저녁, 현금으로 냈어" -> {pay:'cash', memo:'친구들이랑 저녁', cat:'식비', type:'spend', ...}
+  const COUNT = { 두: 2, 둘: 2, 세: 3, 셋: 3, 네: 4, 넷: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8 };
+  const FILL = /^(?:이거|이건|이게|그거|그건|여기|거|거야|거예요|거에요|거였어|건데|것|금액은?|날짜는?|가격은?|결제는?|항목은?|메모는?|해|해줘|바꿔|바꿔줘|줘|추가해줘|기록해줘|넣어줘|적어줘|산|쓴|먹은|마신|낸|간|했던|실제로|실제로는|사실|내|나|나는|내가|넣은|넣었어|냈어|썼어|그리고|근데|으로|로|만)$/;
+  function parseNote(text, type, now = new Date()) {
+    // "현금 아니고 카드야"에서는 앞의 것을 버린다
+    let s = text.replace(/\S+\s?(?:아니고|아니라|아니야|말고)(?=\s|,|$)/g, ' ').replace(/[,.!?~]+(?=\s|$)/g, ' ')
+      .replace(/(카드|현금|이체)(?:이야|야|예요|이에요|에요|임|였어|했어)(?=\s|$)/g, '$1').replace(/원(?:이야|이에요|이었어|이고)(?=\s|$)/g, '원 ');
+    const o = { type: null, amount: null, share: 0, date: null, cat: null, pay: '', memo: '', text };
+    const who = s.match(/(?<![가-힣\d])(\d{1,2}(?=\s?(?:명|사람|인|이서))|두|둘|세|셋|네|넷|다섯|여섯|일곱|여덟)\s?(?:명|사람|인)?(?:이서|이|으로|이랑)?\s?((?:[^\s\d]+\s){0,2}?)(?:나눠|나눴|나누|더치)\S*/), half = s.match(/반반\S*|절반\S*|반만/);
+    if (who || half) { const n = who ? COUNT[who[1]] || +who[1] : 2; if (n >= 2 && n <= 50) { o.share = n; s = s.replace((who || half)[0], who ? ` ${who[2].replace(/똑같이/, '')} ` : ' '); } }
+    const d = takeDate(s, now); o.date = d.date; s = d.s;
+    const all = findAmounts(s), real = all.filter((a) => !/^\s?(?:짜리|중|에서)/.test(s.slice(a.j))), a = (real.length ? real : all).slice(-1)[0];
+    // "5만원 중에 3만원"이면 앞 금액도 메모에서 뺀다
+    if (a) { o.amount = a.v; s = (all.length > 1 ? s.slice(0, all[0].i) + ' ' + s.slice(all[0].j, a.i).replace(/^\s?(?:중에서|중에|중|에서|짜리를|짜리)/, '') : s.slice(0, a.i)) + ' ' + s.slice(a.j).replace(/^(?:어치|짜리|정도|씩|으로|[을를이에만])(?=\s|$)/, ''); }
+    // "셋이서 나눠서 2만원 냈어"의 2만원은 이미 나눈 금액이다
+    if (o.amount && !/총|전체|전부|합쳐|합해/.test(text)) o.share = 0;
+    o.type = typeOf(s) || (/적금|예금|저축|저금|청약/.test(s) ? 'save' : null); o.pay = payOf(s);
+    const t = o.type || type, names = CATS[t].flatMap((c) => c.split('·').filter((w) => w.length > 1).map((w) => [w, c]));
+    const said = names.find(([w]) => s.includes(w)), guess = catOf(t, s);
+    o.cat = said ? said[1] : guess !== '기타' && WORDS[t].some(([, re]) => re.test(s)) ? guess : null;
+    const only = new RegExp(`^(?:${names.map(([w]) => w).join('|')})비?(로|으로|야|이야)?$`);
+    const left = s.split(/\s+/).filter((w) => w && !FILL.test(w) && !/^계좌이체/.test(w));
+    // "교통비로"처럼 항목을 바꾸라는 말은 메모에 넣지 않는다
+    o.memo = memoOf(left.filter((w) => { const m = said && w.match(only); return !(m && (m[1] || left.length === 1)); }).join(' '));
+    return o;
+  }
+
   // 가계부의 한 달은 start일부터 다음 달 start-1일까지이고, 시작하는 달의 이름을 쓴다.
   // start가 17이면 1월 16일 -> '2026-12', 1월 17일 -> '2027-01'. start는 모든 달에 있는 1~28.
   const START_DAY = 17;
@@ -228,5 +256,5 @@
     return [pa, e < pb ? e : pb];
   }
 
-  root.Gagyebu = { dueDates, prevRange, addDays, parseText, catOf, CATS, iso, periodOf, periodRange, START_DAY };
+  root.Gagyebu = { parseNote, dueDates, prevRange, addDays, parseText, catOf, CATS, iso, periodOf, periodRange, START_DAY };
 })(typeof window === 'undefined' ? module.exports : window);

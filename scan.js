@@ -61,6 +61,42 @@
     return (await made.recognize(pic)).data.text;
   }
 
+  // 사진 내용에 말로 보태기. 말에 나온 것만 바꾸고, 무엇이 바뀌었는지 보여 준다.
+  let pending = null;
+  function noteBox() {
+    const el = document.createElement('div'), F = window.gagyebuForm, PAY = { card: '카드', cash: '현금', bank: '계좌이체' }, T = { spend: '지출', save: '저축', income: '수입' };
+    el.className = 'say2';
+    el.innerHTML = '<p>사진에 없는 내용은 말로 보태세요.</p><div class="in2"><input id="note2" autocomplete="off" aria-label="사진 내용에 보탤 말" placeholder="예: 친구랑 저녁, 현금으로"><button type="button">반영</button></div><div class="got" role="status" hidden></div>';
+    const [, line, got] = el.children, [input, go] = line.children;
+    const apply = () => {
+      const text = input.value.trim(); if (!text) return false;
+      const was = F.get(), n = Gagyebu.parseNote(text, was.t, new Date()), o = { ...was }, done = [];
+      if (n.type && n.type !== was.t) { o.t = n.type; o.p = ''; o.g = ''; o.c = n.cat || Gagyebu.catOf(n.type, was.m); done.push(T[n.type] + '로 바꿈'); }
+      if (n.amount) o.a = n.amount;
+      if (n.share && o.a) o.a = Math.round(o.a / n.share);
+      if (o.a !== was.a) done.push(`금액 ${won(o.a)}${n.share ? ` (${n.share}명으로 나눔)` : ''}`);
+      if (n.date && n.date !== was.d) { o.d = n.date; const [, m, d] = n.date.split('-'); done.push(`날짜 ${+m}월 ${+d}일`); }
+      if (n.cat && n.cat !== o.c) o.c = n.cat;
+      if (o.c !== was.c) done.push('항목 ' + o.c);
+      if (o.t === 'spend' && n.pay && n.pay !== was.p) { o.p = n.pay; done.push('결제 수단 ' + PAY[n.pay]); }
+      if (n.memo && !was.m.includes(n.memo)) { o.m = (was.m ? was.m + ', ' : '') + n.memo; o.m = o.m.slice(0, 60); done.push('메모에 "' + n.memo + '" 추가'); }
+      input.value = ''; got.hidden = false; got.replaceChildren();
+      const b = document.createElement('b'), p = document.createElement('span');
+      b.textContent = `"${text}"`; p.textContent = done.length ? done.join(', ') : '바꿀 내용을 찾지 못했습니다. 아래 칸에서 직접 고쳐 주세요.'; got.append(b, p);
+      if (done.length) { F.set(o); const u = document.createElement('button'); u.type = 'button'; u.textContent = '이 말 취소'; u.style.display = 'block'; u.onclick = () => { const now = F.get(); for (const k in was) if (o[k] !== was[k] && now[k] === o[k]) now[k] = was[k]; F.set(now); got.hidden = true; }; got.append(u); }
+      return true;
+    };
+    go.onclick = apply;
+    input.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); apply(); } };
+    let v = null;
+    if (window.gagyebuMic) { v = gagyebuMic('눌러서 말하기', (t) => { input.value = t; }, apply); line.before(v.mic, v.msg); }
+    pending = { apply, quit: () => v?.quit() };
+    return el;
+  }
+  // 적어 두고 반영하지 않은 말이 있으면, 먼저 반영해서 보여 준 뒤 다시 누르게 한다
+  $('ed').addEventListener('submit', (e) => { if (!pending) return; pending.quit(); if (pending.apply()) { e.preventDefault(); e.stopImmediatePropagation(); $('ex').scrollIntoView({ block: 'end' }); } }, true);
+  $('dlg').addEventListener('close', () => { pending?.quit(); pending = null; });
+
   function show(r, blob) {
     const d = Gagyebu.iso(r.date || new Date()), x = document.createElement('div'), url = URL.createObjectURL(blob);
     const warn = [];
@@ -75,6 +111,7 @@
     img.src = url; img.onload = () => URL.revokeObjectURL(url); img.onclick = () => img.classList.toggle('full');
     ul.append(...warn.map((w) => Object.assign(document.createElement('li'), { textContent: w }))); ul.hidden = !warn.length;
     if (r.amounts.length > 1) for (const a of r.amounts) { const b = document.createElement('button'); b.type = 'button'; b.textContent = won(a); b.onclick = () => { $('eamt').value = String(a); $('eamt').dispatchEvent(new Event('input')); }; chips.append(b); }
+    x.append(noteBox());
     gagyebuNew({ t: r.type, a: r.amount, d, m: r.store, p: r.pay, src: r.text }, x);
   }
 

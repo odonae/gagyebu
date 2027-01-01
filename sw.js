@@ -1,5 +1,5 @@
 // 앱 파일을 휴대폰에 저장해 인터넷 없이도 열리게 한다. VERSION은 build.js가 채운다.
-const PRE = 'gagyebu-', CACHE = PRE + '8f34347334b1';
+const PRE = 'gagyebu-', CACHE = PRE + '37155b215aba';
 // 글자 인식 파일은 커서, 사진 입력을 처음 쓸 때만 받아 따로 보관한다. 파일을 바꾸면 이름도 바꾼다.
 const OCR = PRE + 'ocr-1', isOcr = (u) => /\/(?:ocr-[a-z-]+\.js|(?:kor|eng)\.traineddata\.gz)$/.test(u);
 const FILES = ['./', 'index.html', 'parse.js', 'pwa.js', 'pwa.css', 'receipt.js', 'scan.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
