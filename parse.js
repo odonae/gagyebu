@@ -260,5 +260,44 @@
     return [pa, e < pb ? e : pb];
   }
 
-  root.Gagyebu = { parseNote, dueDates, prevRange, addDays, parseText, catOf, CATS, iso, periodOf, periodRange, START_DAY };
+  // "1월 1일, 12월 31일 내용 지워 줘" -> 지울 내역 고르기. 지우라는 말이 아니면 null
+  // 바로 지우지 않고, 고른 내역을 화면에서 확인하게 하는 데 쓴다.
+  function parsePick(text, entries, now = new Date(), period = periodOf) {
+    let s = ' ' + text.trim() + ' ';
+    if (!/삭제|지워|지우(?!개)|없애/.test(s) || /중복|겹[치친쳐]/.test(s) || /샀|썼|냈|먹었|탔|결제했|받았|들어왔|넣었/.test(s)) return null;
+    if (/\d\s?원/.test(s) && !/(?:삭제|지워|지우|없애)[가-힣\s]*[.!?]?\s*$/.test(s)) return null;
+    const cut = (re, f) => { s = s.replace(re, (...a) => { const r = f(...a); return r === undefined ? ' ' : r; }); };
+    const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()), days = new Set(), months2 = new Set();
+    let mon = null, year = null;
+    const near = (m, d, y) => { const c = (y ? [y] : [-1, 0, 1].map((k) => now.getFullYear() + k)).map((x) => new Date(x, m - 1, d)).filter((x) => x.getMonth() === m - 1 && x.getDate() === d); return c.sort((a, b) => Math.abs(a - day0) - Math.abs(b - day0))[0] || null; };
+    const AGO = { 오늘: 0, 어제: 1, 그제: 2, 그저께: 2, 엊그제: 2 }, at = [];
+    // 날짜를 차례로 찾는다. "12월 29일, 30일"처럼 달을 한 번만 말해도 된다
+    const RE = /(?:(20\d\d)\s?[년.\-/]\s?)?(\d{1,2})\s?(?:월|[./-])\s?(\d{1,2})\s?일?(?!\d|\s?(?:원|건|번))|(?<![\d,])(\d{1,2})\s?일(?!\d)|(오늘|어제|엊그제|그제|그저께)|(?:(20\d\d)\s?년\s?)?(\d{1,2})\s?월(?!\s?\d{1,2}\s?일)/g;
+    s = s.replace(RE, (x, y, m, d, only, word, y2, whole) => {
+      let hit = null;
+      if (word) hit = addDate(day0, -AGO[word]);
+      else if (whole) { const y3 = +y2 || near(+whole, 15)?.getFullYear(); if (+whole >= 1 && +whole <= 12 && y3) months2.add(`${y3}-${String(+whole).padStart(2, '0')}`); return ' '; }
+      else { if (m) { mon = +m; year = +y || null; } if (mon) hit = near(mon, +(d || only), year); else if (only) hit = near(now.getMonth() + 1, +only); }
+      if (!hit) return x;
+      at.push(hit); return ` @${at.length - 1}@ `;
+    });
+    cut(/@(\d+)@\s*(?:부터|에서|~|-)\s*@(\d+)@\s*(?:까지)?/g, (_, a, b) => { let [x, y] = [at[a], at[b]]; if (x > y) { if (y.getMonth() < x.getMonth() && x - y > 200 * 864e5) y = new Date(y.getFullYear() + 1, y.getMonth(), y.getDate()); else [x, y] = [y, x]; } for (let d = x; d <= y; d = addDate(d, 1)) days.add(iso(d)); });
+    cut(/@(\d+)@/g, (_, a) => { days.add(iso(at[a])); });
+    if (/이번\s?달|이\s?달/.test(s)) months2.add(period(iso(day0)));
+    cut(/이번\s?달|이\s?달/g, () => {});
+    const sums = []; cut(/(\d[\d,]*)\s?원(?:짜리)?/g, (_, n) => { sums.push(+n.replace(/,/g, '')); });
+    const KIND = { 지출: 'spend', 저축: 'save', 수입: 'income' }, types = []; cut(/(지출|저축|수입)(?=\s|내|만|은|는|을|를|이|과|,)/g, (_, k) => { types.push(KIND[k]); });
+    const all = /모두|전부|전체|싹|다\s/.test(s);
+    const STOP = /^(?:내용|내역|기록|항목|것|거|모두|전부|전체|다|싹|한꺼번에|한번에|한|번에|좀|줘|주세요|줄래|그리고|및|또|날짜|날|있는|해당|해당하는|해당되는|부분|선택|선택해서|선택한|싶어|싶다|해|해줘|해주세요|하기|하고|부터|까지|에서|랑|이랑|과|와|의|에|은|는|을|를|만|일)$/;
+    const words = s.replace(/\S*(?:삭제|지워|지우|없애)[가-힣]*/g, ' ').split(/[\s,.!?~]+/).map((w) => w.trim()).filter((w) => w && !STOP.test(w))
+      .map((w) => w.replace(/(?:이랑|하고|에서|으로)$/, '').replace(/(?<=.{2})(?:들|[은는을를이가의에과와랑도만])+$/, '')).filter((w) => w && !STOP.test(w) && !/^(?:내용|내역|기록|항목)/.test(w));
+    const flat = (x) => (x || '').replace(/\s/g, '').toLowerCase(), some = days.size || months2.size || sums.length || types.length || words.length;
+    const ids = !some && !all ? [] : entries.filter((e) => (some || period(e.d) === period(iso(day0)))
+      && (!(days.size || months2.size) || days.has(e.d) || months2.has(period(e.d))) && (!sums.length || sums.includes(e.a)) && (!types.length || types.includes(e.t))
+      && (!words.length || words.some((w) => flat(e.m).includes(flat(w)) || flat(e.c).split('·').includes(flat(w))))).map((e) => e.id);
+    return { ids, asked: !!(some || all) };
+  }
+  const addDate = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+
+  root.Gagyebu = { parseNote, parsePick, dueDates, prevRange, addDays, parseText, catOf, CATS, iso, periodOf, periodRange, START_DAY };
 })(typeof window === 'undefined' ? module.exports : window);
