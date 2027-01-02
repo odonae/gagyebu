@@ -119,16 +119,16 @@ dialog label.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-s
 <section><h2>6개월 흐름</h2><p class="sub">막대를 누르면 그 달로 옮겨 갑니다.</p><h3>지출</h3><div class="trend" id="tspend"></div><h3>저축</h3><div class="trend" id="tsave"></div></section>
 </div>
 <div data-p="plan" hidden>
-<section id="favs"><h2>지출 즐겨찾기</h2><p class="sub">한 달 예산을 미리 세우는 곳입니다. 날짜, 항목, 금액을 적어 두면, 새 달이 시작되기 하루 전(<span id="favday"></span>)에 한 달 것을 모두 미리 넣습니다. 내역의 날짜는 저마다 정한 날입니다. 들어간 뒤에는 그 달 내역에서 금액을 고치고, 더 쓴 돈은 따로 추가하세요.</p><button type="button" class="wide main" id="medit">목록 고치기·골라 지우기</button><div id="rules"></div><button type="button" class="wide" id="fadd">즐겨찾기 여러 개 적기</button><button type="button" class="wide" id="radd">하나씩 자세히 추가 (저축, 수입도 가능)</button><button type="button" class="wide del" id="favclr" hidden>즐겨찾기로 입력한 내용 한꺼번에 지우기</button></section>
+<section id="favs"><h2>고정 지출</h2><p class="sub">한 달 예산을 미리 세우는 곳입니다. 날짜, 항목, 금액을 적어 두면, 새 달이 시작되기 하루 전(<span id="favday"></span>)에 한 달 것을 모두 미리 넣습니다. 내역의 날짜는 저마다 정한 날입니다. 들어간 뒤에는 그 달 내역에서 금액을 고치고, 더 쓴 돈은 따로 추가하세요.</p><button type="button" class="wide main" id="medit">목록 고치기·골라 지우기</button><div id="rules"></div><button type="button" class="wide" id="fadd">고정 지출 여러 개 적기</button><button type="button" class="wide" id="radd">하나씩 자세히 추가 (저축, 수입도 가능)</button><button type="button" class="wide del" id="favclr" hidden>고정 지출로 입력한 내용 한꺼번에 지우기</button></section>
 <section id="livs"><h2>매일 생활비</h2><button type="button" class="row" id="livrow"></button></section>
 <section><h2>저축 목표</h2><p class="sub">목표 이름을 넣어 "여행 30만원 저축했어"처럼 쓰면 그 목표에 쌓입니다.</p><div id="goals"></div><button type="button" class="wide" id="gadd">저축 목표 추가</button></section>
 <section><h2>항목별 예산</h2><div id="cbs"></div><button type="button" class="wide" id="cbgo">예산 정하기</button></section>
 </div>
 </main>
-<footer class="in"><h2>백업</h2><p id="blast"></p><p>전체 기록과 예산, 목표, 즐겨찾기 설정을 엑셀에서 열리는 CSV 파일로 저장합니다. 같은 파일을 불러오면 없어진 기록이 되살아나고, 겹치는 기록은 그대로 둡니다.</p>
+<footer class="in"><h2>백업</h2><p id="blast"></p><p>전체 기록과 예산, 목표, 고정 지출 설정을 엑셀에서 열리는 CSV 파일로 저장합니다. 같은 파일을 불러오면 없어진 기록이 되살아나고, 겹치는 기록은 그대로 둡니다.</p>
 <div class="eg"><button id="out">백업 저장</button><button id="inb">백업 불러오기</button><input id="file" type="file" accept=".csv,text/csv" hidden></div></footer>
 <div id="pbar" hidden><p role="status"></p><div><button type="button" id="pquit">취소</button><select id="pcat" aria-label="고른 내역의 분류나 항목 바꾸기"></select><button type="button" id="pdel">삭제</button></div></div>
-<dialog id="hdlg" aria-labelledby="hdh"><div class="stop"><h2 id="hdh" tabindex="-1" autofocus>사용 설명</h2><button type="button" id="hclose">닫기</button></div><details name="guide" open><summary>기록하기</summary><p>입력칸에 쓰거나 <b>눌러서 말하기</b>를 누르고 말한 뒤 <b>기록</b>을 누릅니다.</p><ul><li>점심 만2천원 썼어</li><li>어제 카드로 커피 4,500원</li><li>50만원을 저축했어</li><li>월급 300만원 들어왔어</li></ul><p>날짜를 말하지 않으면 오늘로 기록합니다. 어제, 그제도 알아듣습니다. 카드, 현금, 계좌이체를 말하면 결제 수단도 나눕니다.</p><p>말하다가 잠깐 쉬어도 계속 듣고, 5초 동안 조용하면 끝납니다. 다 말했으면 버튼을 한 번 더 누르세요.</p></details><details name="guide"><summary>예상 지출과 예상 잔액</summary><p>이번 달에 모두 얼마를 쓰고, 얼마가 남을지 미리 보여 줍니다.</p><p class="eq"><b>예상 지출</b> = 오늘까지 쓴 돈<br>+ 앞으로 나갈 즐겨찾기 지출<br>+ 앞으로 쓸 생활비 (하루 금액 × 내일부터 남은 날)</p><p class="eq"><b>예상 잔액</b> = 수입 - 예상 지출 - 저축</p><p>예: 쓴 돈 900,000원, 즐겨찾기 400,000원, 앞으로 쓸 생활비 850,000원(50,000원 × 17일)이면 예상 지출은 <b>2,150,000원</b>입니다. 수입이 3,000,000원이고 저축이 300,000원이면 예상 잔액은 <b>550,000원</b>입니다.</p><p>수입을 아직 기록하지 않았으면 예상 잔액이 마이너스로 보일 수 있습니다.</p></details><details name="guide"><summary>한 달의 기준</summary><p>처음에는 <b>17일부터 다음 달 16일까지</b>가 한 달입니다. 12월을 보면 12월 17일부터 1월 16일까지 나옵니다.</p><p>맨 위의 <b>시작일 바꾸기</b>에서 월급날에 맞게 바꿀 수 있습니다. 이미 쓴 기록도 새 기준에 맞춰 나뉩니다.</p></details><details name="guide"><summary>사진으로 입력</summary><p>영수증, <b>카드 문자 캡처</b>, 결제 내역 화면을 10장까지 함께 고를 수 있습니다.</p><ul><li>합계가 있는 영수증은 합계 한 건으로 넣습니다.</li><li>합계가 없는 영수증과 내역 목록, 문자는 한 건씩 나눠 넣습니다.</li><li>펀드, 적금, 예금, 주식은 저축으로 넣습니다.</li><li>이미 기록한 것과 겹치면 알려 줍니다.</li></ul><p>사진을 읽은 창에서 <b>눌러서 말하기</b>를 누르고 "둘이서 나눠 냈어", "현금으로 냈어", "모두 수입으로"처럼 말하면 내용을 보태거나 고칩니다.</p><p>금액을 확인한 뒤 <b>기록</b>을 눌러야 저장됩니다. 사진은 휴대폰 밖으로 나가지 않습니다.</p></details><details name="guide"><summary>내역 보기</summary><p>내역 탭은 <b>지출</b>부터 보여 줍니다. 저축과 수입은 위의 <b>전체, 저축, 수입</b>을 누르면 나옵니다.</p><p>오늘 내역은 펼쳐져 있고, 지난 날짜는 합계만 보입니다. <b>날짜를 누르면</b> 그날 내역이 펼쳐집니다. 기록을 시작한 날부터 돈을 쓰지 않은 날은 <b>지출 0원</b>으로 나옵니다.</p><p>맨 위의 예상 지출, 저축, 수입 금액을 누르면 그 내역만 모아 봅니다. 다른 달은 ‹ › 로 옮깁니다.</p></details><details name="guide"><summary>찾아보기</summary><p>사용처나 달을 말하면 총액과 내역을 한 화면에 모아 봅니다.</p><ul><li>스타벅스 내역 보여 줘</li><li>12월 지출 총액 알려 줘</li><li>지난달 식비 얼마 썼어?</li><li>뭘 줄여야 해?</li></ul></details><details name="guide"><summary>고치기와 지우기</summary><p>내역 한 줄을 누르면 고치거나 지울 수 있습니다. 지운 직후에는 잠시 <b>되돌리기</b>가 나옵니다.</p><ul><li><b>선택</b>: 여러 건을 체크해 한꺼번에 지우거나 분류와 항목을 바꿉니다.</li><li><b>중복 내역 정리</b>: 두 번 들어간 내역을 찾아 줍니다. 지우기 전에 목록을 보여 줍니다.</li></ul><p>"12월 29일 내역 지워 줘", "중복되는 내용은 삭제해 줘"라고 쓰거나 말해도 됩니다.</p></details><details name="guide"><summary>지출 즐겨찾기</summary><p><b>계획</b> 탭에 매달 나가는 돈의 날짜, 항목, 금액을 적어 두면, 새 달이 시작되기 <b>하루 전</b>에 한 달 것이 저마다의 날짜로 모두 들어갑니다. 저축과 수입은 그 날짜가 되면 들어갑니다.</p><ul><li>이름을 "20-1.보험"처럼 쓰면 20일로 맞춥니다.</li><li>다른 가계부의 즐겨찾기 화면을 캡처해서 가져올 수 있습니다. 저장하기 전에 고치거나 체크해서 지웁니다.</li><li>이미 기록된 지출은 다시 넣지 않습니다. 날짜가 지난 것은 다음 달부터 넣습니다.</li><li>저장한 뒤에는 <b>목록 고치기·골라 지우기</b>에서 고치거나 지웁니다.</li><li><b>즐겨찾기로 입력한 내용 한꺼번에 지우기</b>로 들어간 내역을 모두 지울 수도 있습니다.</li></ul><p>예정된 지출을 실제로 내고 기록하면 <b>예정된 지출을 낸 건가요?</b>라고 묻습니다. 같은 지출이면 예정이 실제 날짜와 금액으로 바뀌어 두 번 잡히지 않습니다.</p></details><details name="guide"><summary>매일 생활비</summary><p><b>계획</b> 탭에서 하루에 쓸 금액을 정하면 앞으로 쓸 생활비를 보여 줍니다. 한 달이 30일이고 하루 50,000원이면 시작 전날 1,500,000원, 시작일 1,450,000원으로 <b>하루치씩 줄어듭니다</b>.</p><p>실제로 쓴 돈과 상관없이 날짜에 따라 줄어드니, 쓴 돈은 따로 기록하세요. 앞으로 쓸 생활비는 예상 지출에 더해집니다. 생활비를 즐겨찾기에도 적으면 두 번 들어갑니다.</p></details><details name="guide"><summary>예산, 목표, 분석</summary><ul><li><b>월 예산</b>: 쓴 돈과 즐겨찾기 예정을 빼고 얼마 남았는지 보여 줍니다. 앞으로 쓸 생활비는 빼지 않습니다. 매일 생활비를 정하지 않았으면 하루에 얼마씩 쓸 수 있는지도 나옵니다. 식비처럼 항목별로도 정합니다. 그 창의 <b>입력한 예산 모두 지우기</b>로 한꺼번에 비울 수 있습니다.</li><li><b>저축 목표</b>: "여행 30만원 저축했어"라고 쓰면 여행 목표에 쌓입니다.</li><li><b>분석</b> 탭: 줄일 곳, 지난달과 비교, 6개월 흐름, 결제 수단별 합계를 봅니다.</li></ul></details><details name="guide"><summary>백업과 업데이트</summary><p>기록은 이 휴대폰에만 있습니다. 앱을 지우거나 휴대폰을 바꾸기 전에 맨 아래 <b>백업 저장</b>을 누르세요. <b>백업 불러오기</b>로 기록과 설정을 되살립니다. 한 달 넘게 백업하지 않으면 알려 줍니다.</p><p>새 기능은 맨 아래 <b>최신 버전으로 업데이트</b>로 받습니다. 기록은 그대로 남습니다.</p></details></dialog>
+<dialog id="hdlg" aria-labelledby="hdh"><div class="stop"><h2 id="hdh" tabindex="-1" autofocus>사용 설명</h2><button type="button" id="hclose">닫기</button></div><details name="guide" open><summary>기록하기</summary><p>입력칸에 쓰거나 <b>눌러서 말하기</b>를 누르고 말한 뒤 <b>기록</b>을 누릅니다.</p><ul><li>점심 만2천원 썼어</li><li>어제 카드로 커피 4,500원</li><li>50만원을 저축했어</li><li>월급 300만원 들어왔어</li></ul><p>날짜를 말하지 않으면 오늘로 기록합니다. 어제, 그제도 알아듣습니다. 카드, 현금, 계좌이체를 말하면 결제 수단도 나눕니다.</p><p>말하다가 잠깐 쉬어도 계속 듣고, 5초 동안 조용하면 끝납니다. 다 말했으면 버튼을 한 번 더 누르세요.</p></details><details name="guide"><summary>예상 지출과 예상 잔액</summary><p>이번 달에 모두 얼마를 쓰고, 얼마가 남을지 미리 보여 줍니다.</p><p class="eq"><b>예상 지출</b> = 오늘까지 쓴 돈<br>+ 고정 지출 예정 (아직 나가지 않은 것)<br>+ 앞으로 쓸 생활비 (하루 금액 × 내일부터 남은 날)</p><p class="eq"><b>예상 잔액</b> = 수입 - 예상 지출 - 저축</p><p>예: 쓴 돈 900,000원, 고정 지출 예정 400,000원, 앞으로 쓸 생활비 850,000원(50,000원 × 17일)이면 예상 지출은 <b>2,150,000원</b>입니다. 수입이 3,000,000원이고 저축이 300,000원이면 예상 잔액은 <b>550,000원</b>입니다.</p><p>이미 나간 고정 지출은 쓴 돈에 들어 있어 두 번 더하지 않습니다.</p><p>수입을 아직 기록하지 않았으면 예상 잔액이 마이너스로 보일 수 있습니다.</p></details><details name="guide"><summary>한 달의 기준</summary><p>처음에는 <b>17일부터 다음 달 16일까지</b>가 한 달입니다. 12월을 보면 12월 17일부터 1월 16일까지 나옵니다.</p><p>맨 위의 <b>시작일 바꾸기</b>에서 월급날에 맞게 바꿀 수 있습니다. 이미 쓴 기록도 새 기준에 맞춰 나뉩니다.</p></details><details name="guide"><summary>사진으로 입력</summary><p>영수증, <b>카드 문자 캡처</b>, 결제 내역 화면을 10장까지 함께 고를 수 있습니다.</p><ul><li>합계가 있는 영수증은 합계 한 건으로 넣습니다.</li><li>합계가 없는 영수증과 내역 목록, 문자는 한 건씩 나눠 넣습니다.</li><li>펀드, 적금, 예금, 주식은 저축으로 넣습니다.</li><li>이미 기록한 것과 겹치면 알려 줍니다.</li></ul><p>사진을 읽은 창에서 <b>눌러서 말하기</b>를 누르고 "둘이서 나눠 냈어", "현금으로 냈어", "모두 수입으로"처럼 말하면 내용을 보태거나 고칩니다.</p><p>금액을 확인한 뒤 <b>기록</b>을 눌러야 저장됩니다. 사진은 휴대폰 밖으로 나가지 않습니다.</p></details><details name="guide"><summary>내역 보기</summary><p>내역 탭은 <b>지출</b>부터 보여 줍니다. 저축과 수입은 위의 <b>전체, 저축, 수입</b>을 누르면 나옵니다.</p><p>오늘 내역은 펼쳐져 있고, 지난 날짜는 합계만 보입니다. <b>날짜를 누르면</b> 그날 내역이 펼쳐집니다. 기록을 시작한 날부터 돈을 쓰지 않은 날은 <b>지출 0원</b>으로 나옵니다.</p><p>맨 위의 예상 지출, 저축, 수입 금액을 누르면 그 내역만 모아 봅니다. 다른 달은 ‹ › 로 옮깁니다.</p></details><details name="guide"><summary>찾아보기</summary><p>사용처나 달을 말하면 총액과 내역을 한 화면에 모아 봅니다.</p><ul><li>스타벅스 내역 보여 줘</li><li>12월 지출 총액 알려 줘</li><li>고정 지출 총액 알려 줘</li><li>지난달 식비 얼마 썼어?</li><li>뭘 줄여야 해?</li></ul></details><details name="guide"><summary>고치기와 지우기</summary><p>내역 한 줄을 누르면 고치거나 지울 수 있습니다. 지운 직후에는 잠시 <b>되돌리기</b>가 나옵니다.</p><ul><li><b>선택</b>: 여러 건을 체크해 한꺼번에 지우거나 분류와 항목을 바꿉니다.</li><li><b>중복 내역 정리</b>: 두 번 들어간 내역을 찾아 줍니다. 지우기 전에 목록을 보여 줍니다.</li></ul><p>"12월 29일 내역 지워 줘", "중복되는 내용은 삭제해 줘"라고 쓰거나 말해도 됩니다.</p></details><details name="guide"><summary>고정 지출</summary><p>보험료, 관리비, 학원비처럼 <b>매달 정해진 날에 나가는 돈</b>을 적어 두고, 다음 한 달의 예산을 미리 세우는 곳입니다.</p><ul><li><b>적기</b>: <b>계획</b> 탭의 <b>고정 지출 여러 개 적기</b>에서 날짜, 항목, 금액을 적습니다. 이름을 "20-1.보험"처럼 쓰면 20일로 맞춥니다.</li><li><b>캡처로 가져오기</b>: 다른 가계부의 즐겨찾기 화면을 캡처해서 가져올 수 있습니다. 저장하기 전에 고치거나 체크해서 지웁니다.</li><li><b>들어가는 때</b>: 새 달이 시작되기 <b>하루 전</b>에 한 달 것이 저마다의 날짜로 모두 들어갑니다. 17일에 시작하면 16일입니다. 이날 이후 앱을 처음 열 때 들어갑니다.</li><li><b>고정 지출 예정</b>: 아직 날짜가 오지 않은 것입니다. 예상 지출에는 미리 더해집니다.</li><li><b>고치기와 지우기</b>: <b>목록 고치기·골라 지우기</b>에서 합니다. 들어간 내역을 모두 지우려면 <b>고정 지출로 입력한 내용 한꺼번에 지우기</b>를 누릅니다.</li><li><b>모아 보기</b>: "고정 지출 내역 보여 줘"라고 말하거나, 내역 탭에서 "고정 지출"로 검색합니다.</li></ul><p>예정된 지출을 실제로 내고 기록하면 <b>예정된 지출을 낸 건가요?</b>라고 묻습니다. 같은 지출이면 예정이 실제 날짜와 금액으로 바뀌어 두 번 잡히지 않습니다.</p><p>이미 기록된 지출은 다시 넣지 않고, 날짜가 지난 것은 다음 달부터 넣습니다. 적금과 월급도 적을 수 있는데, 이런 고정 저축과 고정 수입은 <b>그 날짜가 되면</b> 들어갑니다.</p></details><details name="guide"><summary>매일 생활비</summary><p><b>계획</b> 탭에서 하루에 쓸 금액을 정하면 앞으로 쓸 생활비를 보여 줍니다. 한 달이 30일이고 하루 50,000원이면 시작 전날 1,500,000원, 시작일 1,450,000원으로 <b>하루치씩 줄어듭니다</b>.</p><p>실제로 쓴 돈과 상관없이 날짜에 따라 줄어드니, 쓴 돈은 따로 기록하세요. 앞으로 쓸 생활비는 예상 지출에 더해집니다. 생활비를 고정 지출에도 적으면 두 번 들어갑니다.</p></details><details name="guide"><summary>예산, 목표, 분석</summary><ul><li><b>월 예산</b>: 쓴 돈과 고정 지출 예정을 빼고 얼마 남았는지 보여 줍니다. 앞으로 쓸 생활비는 빼지 않습니다. 매일 생활비를 정하지 않았으면 하루에 얼마씩 쓸 수 있는지도 나옵니다. 식비처럼 항목별로도 정합니다. 그 창의 <b>입력한 예산 모두 지우기</b>로 한꺼번에 비울 수 있습니다.</li><li><b>저축 목표</b>: "여행 30만원 저축했어"라고 쓰면 여행 목표에 쌓입니다.</li><li><b>분석</b> 탭: 줄일 곳, 지난달과 비교, 6개월 흐름, 결제 수단별 합계를 봅니다.</li></ul></details><details name="guide"><summary>백업과 업데이트</summary><p>기록은 이 휴대폰에만 있습니다. 앱을 지우거나 휴대폰을 바꾸기 전에 맨 아래 <b>백업 저장</b>을 누르세요. <b>백업 불러오기</b>로 기록과 설정을 되살립니다. 한 달 넘게 백업하지 않으면 알려 줍니다.</p><p>새 기능은 맨 아래 <b>최신 버전으로 업데이트</b>로 받습니다. 기록은 그대로 남습니다.</p></details></dialog>
 <dialog id="pdlg" aria-labelledby="pdh"><h2 id="pdh"></h2><p id="pdt"></p><div class="acts"><button type="button" id="pno">취소</button><button type="button" class="main" id="pyes">삭제</button></div></dialog>
 <dialog id="ydlg" aria-labelledby="ydh"><form id="yform"><h2 id="ydh" tabindex="-1" autofocus>예정된 지출을 낸 건가요?</h2><p class="sub" id="ysub"></p><div id="ylist"></div><div class="acts pa"><button class="main" id="yyes"></button><button type="button" id="yno">아니요, 따로 기록</button><button type="button" id="ycan">취소</button></div></form></dialog>
 <dialog id="ldlg" aria-labelledby="ldh"><form id="lform"><h2 id="ldh">매일 생활비</h2><p class="sub">하루에 쓸 금액을 정하면 한 달 치를 미리 잡아 두고, 하루가 지날 때마다 하루치씩 줄여서 보여 줍니다.</p>
@@ -139,13 +139,13 @@ dialog label.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-s
 <p class="sub">지출만 예산에서 뺍니다. 비워 두면 예산을 쓰지 않습니다.</p><button type="button" class="wide del" id="bclr">입력한 예산 모두 지우기</button><p class="sub" id="bclrn" role="status" hidden></p>
 <h3>항목별 예산(원)</h3><div id="bcats"></div><p class="sub" id="bsum"></p>
 <div class="acts"><button type="button" id="bcancel">취소</button><button class="main">저장</button></div></form></dialog>
-<dialog id="cdlg" aria-labelledby="cdh"><form id="cform"><h2 id="cdh">즐겨찾기 한꺼번에 지우기</h2><p class="sub">무엇을 지울지 고르세요. 직접 쓰거나 사진으로 넣은 내역은 지우지 않습니다.</p>
+<dialog id="cdlg" aria-labelledby="cdh"><form id="cform"><h2 id="cdh">고정 지출 한꺼번에 지우기</h2><p class="sub">무엇을 지울지 고르세요. 직접 쓰거나 사진으로 넣은 내역은 지우지 않습니다.</p>
 <label class="chk" id="cnowl"><input type="checkbox" id="cnow"><span></span></label><label class="chk" id="coldl"><input type="checkbox" id="cold"><span></span></label><label class="chk" id="crulel"><input type="checkbox" id="crule"><span></span></label>
 <details id="csee"><summary>지울 내역 보기</summary><div id="clist"></div></details><div class="acts"><button type="button" id="cno">취소</button><button class="main" id="cyes">삭제</button></div></form></dialog>
-<dialog id="mdlg" aria-labelledby="mdh"><form id="mform"><h2 id="mdh">즐겨찾기 고치기·지우기</h2><p class="sub">날짜, 항목, 금액은 바로 고치고, 지울 것은 왼쪽을 체크하세요.</p>
+<dialog id="mdlg" aria-labelledby="mdh"><form id="mform"><h2 id="mdh">고정 지출 고치기·지우기</h2><p class="sub">날짜, 항목, 금액은 바로 고치고, 지울 것은 왼쪽을 체크하세요.</p>
 <label class="chk" id="malll"><input type="checkbox" id="mall"><span>모두 선택</span></label><div class="fvhead mr" aria-hidden="true"><span></span><span>날짜</span><span>항목</span><span>금액(원)</span></div><div id="mrows"></div>
 <label class="chk" id="mesl"><input type="checkbox" id="mes"><span></span></label><p class="err" id="merr" role="alert" hidden></p><div class="acts"><button type="button" id="mno">취소</button><button type="button" id="mdel">삭제</button><button class="main" id="msave">저장</button></div></form></dialog>
-<dialog id="favd" aria-labelledby="fvh"><form id="fvform"><h2 id="fvh">지출 즐겨찾기 적기</h2><p class="sub">매달 나가는 돈의 날짜, 항목, 금액을 적으세요. 이름을 "20-1.보험"처럼 쓰면 20일로 맞춥니다. 틀린 것은 눌러서 바로 고치고, 지울 것은 왼쪽을 체크하세요.</p><label class="chk" id="fvalll" hidden><input type="checkbox" id="fvall"><span>모두 선택</span></label><div class="fvhead mr" aria-hidden="true"><span></span><span>날짜</span><span>항목</span><span>금액(원)</span></div><div id="fvrows"></div><p id="fvundo" role="status" hidden><span></span><button type="button" id="fvback">되돌리기</button></p><button type="button" class="wide" id="fvmore">한 줄 더 적기</button><label>모든 줄의 날짜 한꺼번에 바꾸기<select id="fvday"></select></label><p class="sub" id="fvpnote" hidden></p><label class="chk" id="fvpastl"><input type="checkbox" id="fvpast"><span></span></label><p class="err" id="fverr" role="alert" hidden></p><div class="acts"><button type="button" id="fvcancel">취소</button><button type="button" id="fvdel" hidden>지우기</button><button class="main" id="fvsave">저장</button></div></form></dialog>
+<dialog id="favd" aria-labelledby="fvh"><form id="fvform"><h2 id="fvh">고정 지출 적기</h2><p class="sub">매달 나가는 돈의 날짜, 항목, 금액을 적으세요. 이름을 "20-1.보험"처럼 쓰면 20일로 맞춥니다. 틀린 것은 눌러서 바로 고치고, 지울 것은 왼쪽을 체크하세요.</p><label class="chk" id="fvalll" hidden><input type="checkbox" id="fvall"><span>모두 선택</span></label><div class="fvhead mr" aria-hidden="true"><span></span><span>날짜</span><span>항목</span><span>금액(원)</span></div><div id="fvrows"></div><p id="fvundo" role="status" hidden><span></span><button type="button" id="fvback">되돌리기</button></p><button type="button" class="wide" id="fvmore">한 줄 더 적기</button><label>모든 줄의 날짜 한꺼번에 바꾸기<select id="fvday"></select></label><p class="sub" id="fvpnote" hidden></p><label class="chk" id="fvpastl"><input type="checkbox" id="fvpast"><span></span></label><p class="err" id="fverr" role="alert" hidden></p><div class="acts"><button type="button" id="fvcancel">취소</button><button type="button" id="fvdel" hidden>지우기</button><button class="main" id="fvsave">저장</button></div></form></dialog>
 <dialog id="rdlg" aria-labelledby="rdh"><form id="rform"><h2 id="rdh"></h2><div class="seg" id="rtype"></div>
 <label>이름<input id="rname" maxlength="60" required autocomplete="off" placeholder="예: 월세"></label>
 <label>금액(원)<input id="ramt" inputmode="numeric" required autocomplete="off"></label>
@@ -240,7 +240,7 @@ function drawPreview(){
   const r=parseText($('text').value),has=$('text').value.trim();
   $('help').hidden=!!has;
   $('add').textContent='기록';
-  if(has&&askClr()){$('add').textContent='보기';$('preview').innerHTML='<p class="hint">보기를 누르면 즐겨찾기로 입력한 내용을 골라 지울 수 있습니다.</p>';return []}
+  if(has&&askClr()){$('add').textContent='보기';$('preview').innerHTML='<p class="hint">보기를 누르면 고정 지출로 입력한 내용을 골라 지울 수 있습니다.</p>';return []}
   const pk=has&&askPick();if(pk){$('preview').innerHTML=`<p class="hint">${!pk.asked?'기록을 누르면 지울 내역을 고를 수 있습니다.':pk.ids.length?`지울 내역 ${pk.ids.length}건을 찾았습니다. 기록을 누르면 확인하고 지울 수 있습니다.`:'말한 내용에 맞는 내역이 없습니다.'}</p>`;return []}
   if(window.gagyebuAsk?.($('text').value)){$('preview').innerHTML='<p class="hint">기록을 누르면 중복된 내역을 찾아 보여 줍니다. 확인하고 지울 수 있습니다.</p>';return []}
   if(has&&askCut()){$('add').textContent='보기';$('preview').innerHTML='<p class="hint">보기를 누르면 줄일 만한 곳을 알려 드립니다.</p>';return []}
@@ -261,9 +261,9 @@ function draw(){
   // 예상 지출은 쓴 돈, 날짜가 오지 않은 예정, 앞으로 쓸 생활비를 모두 더한 한 달 총액. 예상 잔액은 수입에서 예상 지출과 저축을 뺀다
   const lv=drawLiv(),sn=soonEs(month).reduce((n,e)=>n+e.a,0);$('sSpend').textContent=won(s+lv);$('sSave').textContent=won(v);$('sInc').textContent=won(n);
   $('sLeft').textContent=won(n-s-v-lv);
-  $('soon').hidden=!(lv||sn);$('soon').textContent=[`쓴 돈 ${won(s-sn)}`,sn&&`예정 ${won(sn)}`,lv&&`앞으로 쓸 생활비 ${won(lv)}`].filter(Boolean).join(' + ');
+  $('soon').hidden=!(lv||sn);$('soon').textContent=[`쓴 돈 ${won(s-sn)}`,sn&&`고정 지출 예정 ${won(sn)}`,lv&&`앞으로 쓸 생활비 ${won(lv)}`].filter(Boolean).join(' + ');
   drawBudget(s);drawCompare(es);drawCuts();drawRules();drawPays(es);drawTrend();drawGoals();drawCb(es);$('eg').hidden=all().length>0;drawBak();
-  const q=$('find').value.trim().toLowerCase(),show=(scope?all().filter(e=>scope.has(e.id)):es).filter(e=>scope||(!only||e.t===only)&&(!q||`${e.m} ${e.c} ${NAME[e.t]} ${PAY[e.p]||''} ${e.a}${isAuto(e)?' 즐겨찾기':''}`.toLowerCase().includes(q))).sort((a,b)=>b.d.localeCompare(a.d)||(b.at||0)-(a.at||0));
+  const q=$('find').value.trim().toLowerCase(),show=(scope?all().filter(e=>scope.has(e.id)):es).filter(e=>scope||(!only||e.t===only)&&(!q||`${e.m} ${e.c} ${NAME[e.t]} ${PAY[e.p]||''} ${e.a}${isAuto(e)?' 고정 '+NAME[e.t]+' 즐겨찾기':''}`.toLowerCase().includes(q))).sort((a,b)=>b.d.localeCompare(a.d)||(b.at||0)-(a.at||0));
   drawPick(show);if(picks){$('list').innerHTML=pickList(show);return}
   const g={};for(const e of show)(g[e.d]??=[]).push(e);
   // 기록을 시작한 날부터 오늘까지, 지출이 없는 날도 0원으로 보여 준다
@@ -271,7 +271,7 @@ function draw(){
   if(zero)for(let d=z0>ps?z0:ps,z=t0<pe?t0:pe;d<=z;d=Gagyebu.addDays(d,1))g[d]??=[];
   $('list').innerHTML=Object.entries(g).sort((a,b)=>b[0].localeCompare(a[0])).map(([d,xs])=>{if(!xs.length)return `<div class="dayb day0"><span>${dayName(d)}${d===t0?' (오늘)':''}</span><span class="dsum"><b>지출 0원</b></span></div>`;const open=opened[d]??(!!q||d===today());
     const sums=Object.keys(NAME).map(t=>[t,xs.reduce((n,e)=>n+(e.t===t?e.a:0),0)]).filter(([t,n])=>n||zero&&t==='spend'&&d<=t0).map(([t,n])=>`<b class="${n?t:'z0'}">${NAME[t]} ${won(n)}</b>`).join('');
-    return `<button type="button" class="dayb" data-day="${d}" aria-expanded="${open}"><i aria-hidden="true"></i><span>${dayName(d)}${d===today()?' (오늘)':''}<small>${xs.length}건</small></span><span class="dsum">${sums}</span></button><div class="dayin"${open?'':' hidden'}>`+xs.map(e=>`<button class="row" data-id="${esc(e.id)}"><span>${esc(e.m||e.c)}<small>${NAME[e.t]}, ${esc(e.c)}${PAY[e.p]?', '+PAY[e.p]:''}${goalNames()[e.g]?', 목표 '+esc(goalNames()[e.g]):''}${isAuto(e)?e.d>today()?', 즐겨찾기 예정':', 즐겨찾기':e.at?`, ${shortDay(iso(new Date(e.at)))} 입력`:''}</small></span><b class="${e.t}">${e.t==='income'?'+':e.t==='spend'?'−':''}${won(e.a)}</b></button>`).join('')+'</div>'}).join('')
+    return `<button type="button" class="dayb" data-day="${d}" aria-expanded="${open}"><i aria-hidden="true"></i><span>${dayName(d)}${d===today()?' (오늘)':''}<small>${xs.length}건</small></span><span class="dsum">${sums}</span></button><div class="dayin"${open?'':' hidden'}>`+xs.map(e=>`<button class="row" data-id="${esc(e.id)}"><span>${esc(e.m||e.c)}<small>${NAME[e.t]}, ${esc(e.c)}${PAY[e.p]?', '+PAY[e.p]:''}${goalNames()[e.g]?', 목표 '+esc(goalNames()[e.g]):''}${isAuto(e)?`, 고정 ${NAME[e.t]}${e.d>today()?' 예정':''}`:e.at?`, ${shortDay(iso(new Date(e.at)))} 입력`:''}</small></span><b class="${e.t}">${e.t==='income'?'+':e.t==='spend'?'−':''}${won(e.a)}</b></button>`).join('')+'</div>'}).join('')
     ||`<p class="none">${q?`${only?NAME[only]+'에서 ':''}찾는 내역이 없습니다.`:only&&es.length?`이 달에는 ${NAME[only]} 내역이 없습니다. 다른 내역은 <b>전체</b>를 눌러 보세요.`:'이 달에는 아직 기록이 없습니다. 위 칸에 쓴 돈이나 저축한 돈을 적어 보세요.'}</p>`;
 }
 // 여러 내역을 골라 한꺼번에 지우거나 항목을 바꾼다
@@ -291,7 +291,7 @@ function drawPick(show){
   const sums=Object.keys(NAME).map(t=>[t,xs.filter(e=>e.t===t).reduce((n,e)=>n+e.a,0)]).filter(([,n])=>n);
   $('pbar').firstChild.textContent=xs.length?`${xs.length}건 선택: ${sums.map(([t,n])=>`${NAME[t]} ${won(n)}`).join(', ')}`:'날짜나 내역을 눌러 골라 주세요.';
   $('pdel').disabled=!xs.length;$('pdel').textContent=xs.length?`${xs.length}건 삭제`:'삭제';
-  const t=new Set(xs.map(e=>e.t)).size===1?xs[0].t:'';$('pcat').disabled=!xs.length;$('pcat').innerHTML=`<option value="">바꾸기</option><optgroup label="분류">${Object.entries({spend:'지출로',save:'저축으로',income:'수입으로'}).filter(([k])=>k!==t).map(([k,v])=>`<option value="@${k}">${v}</option>`).join('')}<option value="@fav">지출 즐겨찾기에 추가</option></optgroup>`+(t?`<optgroup label="${NAME[t]} 항목">${CATS[t].map(c=>`<option>${esc(c)}</option>`).join('')}</optgroup>`:'');
+  const t=new Set(xs.map(e=>e.t)).size===1?xs[0].t:'';$('pcat').disabled=!xs.length;$('pcat').innerHTML=`<option value="">바꾸기</option><optgroup label="분류">${Object.entries({spend:'지출로',save:'저축으로',income:'수입으로'}).filter(([k])=>k!==t).map(([k,v])=>`<option value="@${k}">${v}</option>`).join('')}<option value="@fav">고정 지출에 추가</option></optgroup>`+(t?`<optgroup label="${NAME[t]} 항목">${CATS[t].map(c=>`<option>${esc(c)}</option>`).join('')}</optgroup>`:'');
 }
 const picked2=()=>all().filter(e=>picks?.has(e.id));
 function startPick(ids){scope=ids?new Set(ids):null;picks=new Set(ids||[]);showTab('list');draw();if(ids)$('pnote').scrollIntoView({block:'center'})}
@@ -308,20 +308,22 @@ $('pdel').onclick=()=>{const xs=picked2();if(!xs.length)return;const ds=[...new 
 $('pno').onclick=()=>$('pdlg').close();
 $('pyes').onclick=async()=>{const xs=picked2();$('pdlg').close();if(await gagyebuRemove(xs))endPick()};
 $('pcat').onchange=async()=>{const c=$('pcat').value,to=c[0]==='@'?c.slice(1):'',xs=picked2().filter(e=>to?e.t!==to:e.c!==c);if(!c)return;
-  if(c==='@fav'){const has=new Set(rules().map(r=>r.m)),seen=new Set(),ys=picked2().map(e=>({...e,m:e.m||e.c})).filter(e=>!has.has(e.m)&&!seen.has(e.m)&&seen.add(e.m));endPick();return ys.length?addFavs(ys,today()):toast('이미 모두 즐겨찾기에 있습니다.')}
+  if(c==='@fav'){const has=new Set(rules().map(r=>r.m)),seen=new Set(),ys=picked2().map(e=>({...e,m:e.m||e.c})).filter(e=>!has.has(e.m)&&!seen.has(e.m)&&seen.add(e.m));endPick();return ys.length?addFavs(ys,today()):toast('이미 모두 고정 지출에 있습니다.')}
   if(!xs.length)return endPick();
   const put=f=>{const p={};for(const e of xs)(p[e.d.slice(0,7)]??={})[e.id]=body(f(e));return write(p)};
   try{await put(e=>to?{...e,t:to,c:catOf(to,e.m||''),p:to==='spend'?e.p:'',g:to==='save'?e.g:''}:{...e,c});endPick();toast(to?`${xs.length}건을 ${NAME[to]}으로 바꿨습니다`.replace('지출으로','지출로'):`${xs.length}건을 ${c} 항목으로 바꿨습니다`,()=>put(e=>e))}catch(x){fail(x)}};
 // "스타벅스 내역 보여 줘", "12월 지출 총액 알려 줘": 찾은 내역을 한 화면에 모은다
 let fq='';
-const askFind=(q=$('text').value)=>typeof q==='object'?{ids:q.ids,words:[q.name],months:[],days:[],years:[],sums:[],types:[],sure:true}:Gagyebu.parseFind(q,all(),new Date(),periodOf);
+const askFind=(q=$('text').value)=>typeof q==='object'?{ids:q.ids,words:[q.name],months:[],days:[],years:[],sums:[],types:[],sure:true}:/고정\s*(지출|저축|수입|비(?![가-힣]))/.test(q)?fixFind(q):Gagyebu.parseFind(q,all(),new Date(),periodOf);
+// "고정 지출 총액 알려 줘"는 고정 지출로 들어간 내역만 모은다
+function fixFind(q){const f=Gagyebu.parseFind(q.replace(/고정\s*비(?![가-힣])/g,' 지출 ').replace(/고정\s*(?=지출|저축|수입)/g,' '),all().filter(isAuto),new Date(),periodOf);return f&&{...f,fixed:true}}
 // "뭘 줄여야 해?"라고 물으면 줄일 곳 찾기를 보여 준다
 const askCut=()=>/줄여|줄일|줄이|절약|아껴|아낄|아끼/.test($('text').value)&&!/\d/.test($('text').value)&&!parseText($('text').value).length;
 const openCut=()=>{$('text').value='';month=thisMonth();draw();drawPreview();showTab('stats');$('cut').scrollIntoView({block:'start'})};
 window.gagyebuIsFind=()=>askClr()||askCut()||!parseText($('text').value).length&&!!askFind()?.sure;
 function findName(f){
   const y=String(new Date().getFullYear()),mon=m=>(m.slice(0,4)===y||thisMonth().slice(0,4)===m.slice(0,4)?'':m.slice(0,4)+'년 ')+ +m.slice(5)+'월',run=f.days.length>4;
-  return [...f.years.map(x=>x+'년'),f.months.map(mon).join(', '),run?`${shortDay(f.days[0])} ~ ${shortDay(f.days[f.days.length-1])}`:f.days.map(shortDay).join(', '),f.words.join(', '),f.sums.map(won).join(', '),f.types.map(t=>NAME[t]).join(', ')].filter(Boolean).join(' ')||'전체';
+  return [...f.years.map(x=>x+'년'),f.months.map(mon).join(', '),run?`${shortDay(f.days[0])} ~ ${shortDay(f.days[f.days.length-1])}`:f.days.map(shortDay).join(', '),f.words.join(', '),f.sums.map(won).join(', '),(f.fixed?'고정 ':'')+f.types.map(t=>NAME[t]).join(', ')].filter(Boolean).join(' ')||'전체';
 }
 function drawFind(){
   const f=askFind(fq);if(!f)return $('fdlg').close();
@@ -403,13 +405,13 @@ window.gagyebuNew=(e,extra)=>openEdit({id:newId(),t:'spend',a:0,d:today(),m:'',p
 window.gagyebuForm={get:()=>({t:etype,a:+$('eamt').value.replace(/\D/g,''),d:$('edate').value,c:$('ecat').value,m:$('ememo').value.trim(),...picked('e',etype)}),
   set(o){etype=o.t;drawEdit(o.c);fill('e',o);$('eamt').value=o.a?String(o.a):'';$('eamt').oninput();$('edate').value=o.d;$('ememo').value=o.m}};
 // 여러 건을 한꺼번에 기록한다
-// 즐겨찾기가 미리 넣은 지출과 같은 것이면 묻고, 새로 쓰는 대신 그 내역을 실제 날짜와 금액으로 바꾼다
+// 고정 지출이 미리 넣은 지출과 같은 것이면 묻고, 새로 쓰는 대신 그 내역을 실제 날짜와 금액으로 바꾼다
 // conf.paid: 이미 실제로 낸 것으로 바꾼 내역. 다시 묻지 않는다
 let pdone=null;const planMsg=(es,x)=>`예정 ${x.n}건을 실제 금액으로 바꿨습니다${es.length>x.n?`. 나머지 ${es.length-x.n}건은 새로 기록했습니다`:''}`;
 async function settle(es){const taken=new Set(),open=all().filter(e=>isAuto(e)&&e.t==='spend'&&!conf.paid?.[e.id]),hit=new Map();
   for(const x of es)if(x.t==='spend'){const e=Gagyebu.findPlan(x,open.filter(e=>periodOf(e.d)===periodOf(x.d)),taken);if(e)hit.set(x.id,e)}
   let yes=new Set();
-  if(hit.size){const many=hit.size>1;$('ysub').textContent=many?`즐겨찾기 예정과 같은 것으로 보이는 지출이 ${hit.size}건 있습니다. 같은 지출만 체크해 두세요.`:'즐겨찾기로 미리 넣어 둔 지출과 비슷합니다. 같은 지출이면 예정을 실제 금액으로 바꿔서 두 번 잡히지 않게 합니다.';
+  if(hit.size){const many=hit.size>1;$('ysub').textContent=many?`고정 지출 예정과 같은 것으로 보이는 지출이 ${hit.size}건 있습니다. 같은 지출만 체크해 두세요.`:'고정 지출로 미리 넣어 둔 지출과 비슷합니다. 같은 지출이면 예정을 실제 금액으로 바꿔서 두 번 잡히지 않게 합니다.';
     $('ylist').innerHTML=es.filter(x=>hit.has(x.id)).map(x=>{const e=hit.get(x.id),one=(n,y)=>`<span><small>${n}</small><span>${shortDay(y.d)} ${esc(y.m||y.c)}</span><b>${won(y.a)}</b></span>`;return `<label class="plan">${many?`<input type="checkbox" checked value="${esc(x.id)}">`:''}<span>${one('예정',e)}${one('지금 쓴 것',x)}</span></label>`}).join('');
     const btn=()=>{const n=many?$('ylist').querySelectorAll(':checked').length:1;$('yyes').textContent=many?`${n}건은 예정을 바꾸기`:'네, 예정을 바꾸기';$('yyes').disabled=!n};btn();$('ylist').onchange=btn;$('yno').textContent=many?'모두 따로 기록':'아니요, 따로 기록';
     const r=await new Promise(ok=>{pdone=ok;$('ydlg').showModal()});if(!r)return null;if(r==='yes')yes=new Set(many?[...$('ylist').querySelectorAll(':checked')].map(i=>i.value):hit.keys())}
@@ -551,7 +553,7 @@ function drawCompare(es){
 }
 $('cmode').onclick=e=>{const b=e.target.closest('[data-w]');if(b){whole=!!b.dataset.w;draw();$('cmode').querySelector('[aria-pressed=true]').focus()}};
 
-// 지출 즐겨찾기: 정한 날짜에 저절로 기록한다
+// 고정 지출: 정한 날짜에 저절로 기록한다
 let rtype='spend',rule=null;
 const nextDue=r=>Gagyebu.dueDates(r.day,Gagyebu.addDays(today(),-1),Gagyebu.addDays(today(),70))[0];
 const soonEs=m=>all().filter(e=>e.t==='spend'&&isAuto(e)&&e.d>today()&&periodOf(e.d)===m);
@@ -566,31 +568,31 @@ const moveN=r=>{const yest=Gagyebu.addDays(today(),-1),[a,b]=periodRange(thisMon
 async function fixDays(){const xs=toFix();if(!xs.length)return 0;const now={},p={},[a,b]=periodRange(thisMonth());for(const r of xs){const day=nameDay(r.m);now[r.id]={...conf.rules[r.id],day,first:0,n:moveN(r)};
     for(const e of all())if(e.id.startsWith('efix'+r.id+'2')&&e.d===a){const d=Gagyebu.dueDates(day,Gagyebu.addDays(a,-1),b)[0];if(d&&d!==a){(p[a.slice(0,7)]??={})[e.id]=null;(p[d.slice(0,7)]??={})[e.id]=body({...e,d})}}}
   if(Object.keys(p).length)await write(p);await saveConf({rules:now});return xs.length}
-// 즐겨찾기가 넣은 내역과 즐겨찾기 목록을 한꺼번에 지운다. 지운 자리는 null로 남아 다시 들어오지 않는다
+// 고정 지출이 넣은 내역과 고정 지출 목록을 한꺼번에 지운다. 지운 자리는 null로 남아 다시 들어오지 않는다
 const favEs=()=>{const now=[],old=[],m=periodOf(ahead()),es=all().filter(isAuto);for(const e of es)(periodOf(e.d)===m?now:old).push(e);return{now,old,m}};
 const clrPick=()=>{const{now,old}=favEs();return{es:[...($('cnow').checked?now:[]),...($('cold').checked?old:[])].sort((a,b)=>b.d.localeCompare(a.d)),rs:$('crule').checked?rules():[]}};
 function drawClr(){const{es,rs}=clrPick(),n=es.length+rs.length;$('cyes').disabled=!n;$('cyes').textContent=n?[es.length&&`내역 ${es.length}건`,rs.length&&`목록 ${rs.length}건`].filter(Boolean).join(', ')+' 삭제':'삭제';
   $('csee').hidden=!es.length;$('clist').innerHTML=es.map(e=>`<p><span>${shortDay(e.d)} ${esc(e.m||e.c)}</span><b>${won(e.a)}</b></p>`).join('')}
 function openClr(){if(!store)return;const{now,old,m}=favEs(),rs=rules(),tot=x=>won(x.reduce((n,e)=>n+e.a,0)),set=(k,n,t,on)=>{$(k+'l').hidden=!n;$(k).checked=!!n&&on;$(k+'l').lastChild.textContent=t};
-  if(!now.length&&!old.length&&!rs.length)return toast('즐겨찾기로 입력한 내용이 없습니다.');
+  if(!now.length&&!old.length&&!rs.length)return toast('고정 지출로 입력한 내용이 없습니다.');
   set('cnow',now.length,`${m===thisMonth()?'이번 달':'새로 시작하는 달'}(${periodRange(m).map(shortDay).join(' ~ ')})에 들어간 내역 ${now.length}건, ${tot(now)}`,true);
   set('cold',old.length,`다른 달에 들어간 내역 ${old.length}건, ${tot(old)}`,false);
-  set('crule',rs.length,`즐겨찾기 목록 ${rs.length}건. 지우면 앞으로 저절로 기록하지 않습니다`,false);$('csee').open=false;drawClr();$('cdlg').showModal()}
+  set('crule',rs.length,`고정 지출 목록 ${rs.length}건. 지우면 앞으로 저절로 기록하지 않습니다`,false);$('csee').open=false;drawClr();$('cdlg').showModal()}
 $('favclr').onclick=openClr;$('cform').onchange=drawClr;$('cno').onclick=()=>$('cdlg').close();
 $('cform').onsubmit=async e=>{e.preventDefault();const{es,rs}=clrPick();if(!es.length&&!rs.length)return;$('cdlg').close();const gone={},back={},off={},on={};
   for(const x of es){const k=x.d.slice(0,7);(gone[k]??={})[x.id]=null;(back[k]??={})[x.id]=body(x)}for(const r of rs){off[r.id]=null;on[r.id]=conf.rules[r.id]}
-  try{if(rs.length)await saveConf({rules:off});if(es.length)await write(gone);toast(`즐겨찾기 ${[es.length&&`내역 ${es.length}건`,rs.length&&`목록 ${rs.length}건`].filter(Boolean).join(', ')}을 지웠습니다`,async()=>{if(es.length)await write(back);if(rs.length)await saveConf({rules:on})})}catch(x){fail(x)}};
-const askClr=()=>/즐겨\s*찾기/.test($('text').value)&&/지워|지우|삭제|없애/.test($('text').value)&&!/중복|겹치/.test($('text').value);
+  try{if(rs.length)await saveConf({rules:off});if(es.length)await write(gone);toast(`고정 지출 ${[es.length&&`내역 ${es.length}건`,rs.length&&`목록 ${rs.length}건`].filter(Boolean).join(', ')}을 지웠습니다`,async()=>{if(es.length)await write(back);if(rs.length)await saveConf({rules:on})})}catch(x){fail(x)}};
+const askClr=()=>/즐겨\s*찾기|고정\s*(지출|비|저축|수입)/.test($('text').value)&&/지워|지우|삭제|없애/.test($('text').value)&&!/중복|겹치/.test($('text').value);
 function drawRules(){
   const rs=byFav(rules()),left=soonEs(thisMonth()).reduce((n,e)=>n+e.a,0);
-  $('favday').textContent=start>1?`${start-1}일`:'말일';$('favclr').hidden=!rs.length&&!all().some(isAuto);const fs=rs.filter(r=>r.t==='spend');$('rules').innerHTML=(fs.length>1?`<p class="fsumr"><span>매달 나가는 돈 ${fs.length}건</span><b>${won(fs.reduce((n,r)=>n+r.a,0))}</b></p>`:'')+(fs.length&&conf.budget>0?(x=>`<p class="sub">월 예산 ${won(conf.budget)}${x<0?`보다 ${won(-x)} 많습니다.`:`에서 빼면 ${won(x)}을 더 쓸 수 있습니다.`}</p>`)(conf.budget-fs.reduce((n,r)=>n+r.a,0)):'')+rs.map(r=>`<button type="button" class="row" data-r="${esc(r.id)}"><i class="fday">${r.day}일</i><span>${esc(r.m)}<small>${r.first?'시작일, ':''}${r.t==='spend'?esc(r.c):NAME[r.t]}, 다음 ${shortDay(nextDue(r))}</small></span><b class="${r.t}">${won(r.a)}</b></button>`).join('')+(left?`<p class="sub">이번 기간에 앞으로 나갈 즐겨찾기 지출은 ${won(left)}입니다.</p>`:'');
+  $('favday').textContent=start>1?`${start-1}일`:'말일';$('favclr').hidden=!rs.length&&!all().some(isAuto);const fs=rs.filter(r=>r.t==='spend');$('rules').innerHTML=(fs.length>1?`<p class="fsumr"><span>매달 나가는 돈 ${fs.length}건</span><b>${won(fs.reduce((n,r)=>n+r.a,0))}</b></p>`:'')+(fs.length&&conf.budget>0?(x=>`<p class="sub">월 예산 ${won(conf.budget)}${x<0?`보다 ${won(-x)} 많습니다.`:`에서 빼면 ${won(x)}을 더 쓸 수 있습니다.`}</p>`)(conf.budget-fs.reduce((n,r)=>n+r.a,0)):'')+rs.map(r=>`<button type="button" class="row" data-r="${esc(r.id)}"><i class="fday">${r.day}일</i><span>${esc(r.m)}<small>${r.first?'시작일, ':''}${r.t==='spend'?esc(r.c):NAME[r.t]}, 다음 ${shortDay(nextDue(r))}</small></span><b class="${r.t}">${won(r.a)}</b></button>`).join('')+(left?`<p class="sub">이번 기간에 앞으로 나갈 고정 지출은 ${won(left)}입니다.</p>`:'');
 }
 const rcats=c=>{$('rtype').innerHTML=segs(rtype,0);$('rcat').innerHTML=CATS[rtype].map(x=>`<option>${esc(x)}</option>`).join('');if(c)$('rcat').value=c;ext('r',rtype)};
 $('rday').innerHTML='<option value="0">한 달이 시작하는 날</option>'+Array.from({length:31},(_,i)=>`<option value="${i+1}">${i+1}일${i>27?' (없는 달은 말일)':''}</option>`).join('');
 // 새로 만들 때, 이번 기간에 이미 지난 날짜가 있으면 그것도 기록할지 묻는다
 const pastDue=()=>Gagyebu.dueDates(+$('rday').value||start,Gagyebu.addDays(periodRange(thisMonth())[0],-1),Gagyebu.addDays(today(),-1));
 const rpast=()=>{const p=rule?[]:pastDue();$('rpastl').hidden=!p.length;$('rpast').checked=false;if(p.length)$('rpastl').lastChild.textContent=`이미 지난 ${shortDay(p[0])} 것도 지금 기록하기`};
-function openRule(r){if(!store)return;rule=r;rtype=r?.t||'spend';$('rdh').textContent=r?'즐겨찾기 고치기':'지출 즐겨찾기';$('rname').value=r?.m||'';$('ramt').value=r?r.a.toLocaleString('ko-KR'):'';rcats(r?.c);fill('r',r||{});$('rday').options[0].textContent=`한 달이 시작하는 날 (지금 ${start}일)`;$('rday').value=r&&!r.first?r.day:0;$('rdel').hidden=!r;rpast();const k=r?favOf(r.id).length:0;$('resl').hidden=!k;$('res').checked=!!k;$('resl').lastChild.textContent=favWord()+' 들어간 내역도 함께 고치거나 지우기';$('rdlg').showModal()}
+function openRule(r){if(!store)return;rule=r;rtype=r?.t||'spend';$('rdh').textContent=r?`고정 ${NAME[rtype]} 고치기`:'고정 지출 추가';$('rname').value=r?.m||'';$('ramt').value=r?r.a.toLocaleString('ko-KR'):'';rcats(r?.c);fill('r',r||{});$('rday').options[0].textContent=`한 달이 시작하는 날 (지금 ${start}일)`;$('rday').value=r&&!r.first?r.day:0;$('rdel').hidden=!r;rpast();const k=r?favOf(r.id).length:0;$('resl').hidden=!k;$('res').checked=!!k;$('resl').lastChild.textContent=favWord()+' 들어간 내역도 함께 고치거나 지우기';$('rdlg').showModal()}
 $('radd').onclick=()=>openRule(null);$('rules').onclick=e=>{const b=e.target.closest('[data-r]');if(b)openRule(rules().find(r=>r.id===b.dataset.r))};
 $('rtype').onclick=e=>{const b=e.target.closest('[data-t]');if(b&&b.dataset.t!==rtype){rtype=b.dataset.t;rcats(catOf(rtype,$('rname').value))}};
 $('rname').onchange=()=>{const d=nameDay($('rname').value);if(!rule&&d&&$('rday').value==='0'){$('rday').value=d;rpast()}if(!rule)$('rcat').value=catOf(rtype,$('rname').value)};
@@ -598,9 +600,9 @@ $('rday').onchange=rpast;$('rcancel').onclick=()=>$('rdlg').close();
 $('rform').onsubmit=async e=>{e.preventDefault();const a=num('ramt'),m=$('rname').value.trim();if(!a||!m)return;
   const yest=Gagyebu.addDays(today(),-1),id=rule?.id||newId().slice(1),n=rule?((+$('rday').value||start)!==rule.day?moveN(rule):rule.n>yest?rule.n:yest):$('rpast').checked?Gagyebu.addDays(periodRange(thisMonth())[0],-1):yest;
   const also=$('res').checked,old=rule,next={t:rtype,a,c:$('rcat').value,m,day:+$('rday').value||nameDay(m)||start,first:+$('rday').value||nameDay(m)?0:1,n,...picked('r',rtype)};$('rdlg').close();
-  try{if(old)await favEdit({[id]:next},also);else{await saveConf({rules:{[id]:next}});toast('즐겨찾기에 추가했습니다')}await autoRun()}catch(x){fail(x)}};
+  try{if(old)await favEdit({[id]:next},also);else{await saveConf({rules:{[id]:next}});toast('고정 지출에 추가했습니다')}await autoRun()}catch(x){fail(x)}};
 $('rdel').onclick=async()=>{const id=rule.id,also=$('res').checked;$('rdlg').close();try{await favEdit({[id]:null},also)}catch(x){fail(x)}};
-// 즐겨찾기를 고치거나(규칙) 지운다(null). also면 이번 달에 들어간 내역도 맞춘다. 내역에서 따로 고친 값은 건드리지 않는다
+// 고정 지출을 고치거나(규칙) 지운다(null). also면 이번 달에 들어간 내역도 맞춘다. 내역에서 따로 고친 값은 건드리지 않는다
 const favOf=id=>{const m=periodOf(ahead());return all().filter(e=>e.id.startsWith('efix'+id+'2')&&periodOf(e.d)===m)};
 const favWord=()=>periodOf(ahead())===thisMonth()?'이번 달에':'새로 시작하는 달에';
 async function favEdit(ch,also){const p={},back={},was={},put=(k,i,v,o)=>{(p[k]??={})[i]=v;(back[k]??={})[i]=o},[a,b]=periodRange(periodOf(ahead()));let n=0,cut=0;
@@ -610,11 +612,11 @@ async function favEdit(ch,also){const p={},back={},was={},put=(k,i,v,o)=>{(p[k]?
       const od=Gagyebu.dueDates(o.day,Gagyebu.addDays(a,-1),b)[0],nd=Gagyebu.dueDates(r.day,Gagyebu.addDays(a,-1),b)[0];if(e.d===od&&nd)x.d=nd;
       if(['t','a','c','m','p','g','d'].every(f=>(x[f]||'')===(e[f]||'')))continue;const q=x.d.slice(0,7);if(q!==k)put(k,e.id,null,body(e));put(q,e.id,body(x),q===k?body(e):null);n++}}
   if(n)await write(p);await saveConf({rules:ch});const fixed=Object.keys(ch).length-cut;
-  toast(`즐겨찾기 ${[fixed&&`${fixed}건을 고쳤습니다`,cut&&`${cut}건을 지웠습니다`].filter(Boolean).join(', ')}. ${n?`들어간 내역 ${n}건도 바꿨습니다`:'이미 들어간 내역은 그대로입니다'}`,async()=>{if(n)await write(back);await saveConf({rules:was})})}
+  toast(`고정 지출 ${[fixed&&`${fixed}건을 고쳤습니다`,cut&&`${cut}건을 지웠습니다`].filter(Boolean).join(', ')}. ${n?`들어간 내역 ${n}건도 바꿨습니다`:'이미 들어간 내역은 그대로입니다'}`,async()=>{if(n)await write(back);await saveConf({rules:was})})}
 // 여러 건을 한 화면에서 고치고 지운다
 const mrow=()=>[...$('mrows').children],mcut=()=>mrow().filter(d=>d.children[0].checked);
 function mstate(){const k=mcut().length,z=mrow().length;$('mdel').disabled=!k;$('mdel').hidden=!k;$('msave').hidden=k>0;$('mdel').textContent=k?`${k}건 삭제`:'삭제';$('mall').checked=k===z;$('mall').indeterminate=k>0&&k<z;for(const d of mrow())d.classList.toggle('out',d.children[0].checked)}
-function openMany(){if(!store)return;const rs=byFav(rules());if(!rs.length)return toast('아직 적어 둔 즐겨찾기가 없습니다. 아래에서 먼저 적어 주세요.');
+function openMany(){if(!store)return;const rs=byFav(rules());if(!rs.length)return toast('아직 적어 둔 고정 지출이 없습니다. 아래에서 먼저 적어 주세요.');
   $('mrows').innerHTML=rs.map(r=>`<div class="mr" data-id="${esc(r.id)}"><input type="checkbox" aria-label="${esc(r.m)} 선택"><select aria-label="날짜">${$('rday').innerHTML}</select><input maxlength="60" autocomplete="off" aria-label="항목 이름" value="${esc(r.m)}"><input inputmode="numeric" autocomplete="off" aria-label="금액(원)" value="${r.a.toLocaleString('ko-KR')}"></div>`).join('');
   mrow().forEach((d,i)=>{[...d.children[1].options].forEach((o,i)=>o.textContent=i?i+'일':'시작일');d.children[1].value=rs[i].first?0:rs[i].day});
   const k=rs.reduce((n,r)=>n+favOf(r.id).length,0);$('mesl').hidden=!k;$('mes').checked=!!k;$('mesl').lastChild.textContent=`${favWord()} 들어간 내역도 함께 고치거나 지우기`;$('merr').hidden=true;mstate();$('mdlg').showModal()}
@@ -653,7 +655,7 @@ $('fvform').onsubmit=async e=>{e.preventDefault();if(fvcut().length)return;const
   if(bad||!xs.length){$('fverr').textContent=bad?(bad.m?`"${bad.m}"의 금액을 적어 주세요.`:`${won(bad.a)}의 이름을 적어 주세요.`):'이름과 금액을 한 줄 이상 적어 주세요.';$('fverr').hidden=false;(bad?bad.m?bad.d.children[3]:bad.d.children[2]:$('fvrows').querySelector('input:not([type=checkbox])')).focus();return}
   const n=$('fvpast').checked?Gagyebu.addDays(periodRange(thisMonth())[0],-1):Gagyebu.addDays(today(),-1);$('favd').close();await addFavs(xs,n)};
 async function addFavs(xs,n){const o=Object.fromEntries(xs.map(x=>{const t=x.t||'spend',day=x.day||nameDay(x.m);return [newId().slice(1),{t,a:x.a,c:x.c||catOf(t,x.m),m:x.m,day:day||start,first:day?0:1,n,p:x.p||'',g:x.g||''}]})),ds=[...new Set(Object.values(o).map(r=>r.day))];
-  try{await saveConf({rules:o});toast(`즐겨찾기 ${xs.length}건을 추가했습니다. 매달 미리 넣어 드립니다`,()=>saveConf({rules:Object.fromEntries(Object.keys(o).map(k=>[k,null]))}));await autoRun();return true}catch(x){fail(x)}}
+  try{await saveConf({rules:o});toast(`고정 지출 ${xs.length}건을 추가했습니다. 매달 미리 넣어 드립니다`,()=>saveConf({rules:Object.fromEntries(Object.keys(o).map(k=>[k,null]))}));await autoRun();return true}catch(x){fail(x)}}
 // 번호를 규칙과 달로 정해 두어, 여러 번 열거나 기기가 여럿이어도 한 달에 한 번만 기록된다.
 // 지운 자동 기록은 null로 남아 있어 다시 생기지 않는다.
 let running=false;
@@ -673,7 +675,7 @@ async function autoRun(){
       done[id]={...r,n:upto}}
     if(n)await write(p);
     if(Object.keys(done).length)await saveConf({rules:done});
-    if(n){const ds=[...new Set(Object.values(p).flatMap(x=>Object.values(x).map(e=>e.d)))].sort(),z=ds.length-1;draw();toast(`즐겨찾기 ${n}건을 ${shortDay(ds[0])}${z?' ~ '+shortDay(ds[z]):''} 날짜로 넣었습니다. ${same?`이미 기록된 것으로 보이는 ${same}건은 넣지 않았습니다.`:'금액이 다르면 눌러서 고치세요'}`)}else if(same)toast(`즐겨찾기 ${same}건은 이미 기록된 것으로 보여 넣지 않았습니다`);else if(fixed)toast(`즐겨찾기 ${fixed}건의 날짜를 이름 앞 숫자에 맞췄습니다`)
+    if(n){const ds=[...new Set(Object.values(p).flatMap(x=>Object.values(x).map(e=>e.d)))].sort(),z=ds.length-1;draw();toast(`고정 지출 ${n}건을 ${shortDay(ds[0])}${z?' ~ '+shortDay(ds[z]):''} 날짜로 넣었습니다. ${same?`이미 기록된 것으로 보이는 ${same}건은 넣지 않았습니다.`:'금액이 다르면 눌러서 고치세요'}`)}else if(same)toast(`고정 지출 ${same}건은 이미 기록된 것으로 보여 넣지 않았습니다`);else if(fixed)toast(`고정 지출 ${fixed}건의 날짜를 이름 앞 숫자에 맞췄습니다`)
   }catch{/* 연결이 안 되면 다음에 열 때 다시 한다 */}finally{running=false}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){draw();autoRun()}});
