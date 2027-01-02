@@ -20,6 +20,9 @@
   const SKIP = /잔액|누적|부가세|공급가|과세|면세|할인|거스름|받은\s?금액|포인트|적립|한도|소계|카드|승인|현금|사업자|전화|번호|tel/i;
   // 캡처에 섞인 광고 문구. 가게 이름으로 쓰지 않는다
   const AD = /무료로|시작하기|자세히\s?보기|더\s?알아보기|지금\s?설치|설치하기|다운로드|광고|바로가기|혜택\s?받기/;
+  // 문자 안의 버튼과 안내, 말풍선 옆의 받은 시각. "오후 1:27"은 쌍점이 빠져 "오후 127"로 읽히기도 한다
+  const BUTTON = /한눈에|사용처확인|대화방입니다|발신번호|^.{0,12}(?:내역|사용처|지출|혜택|상세|명세서?|포인트|자세히)(?:보기|확인|확인하기|조회|조회하기|받기)$/;
+  const GOTAT = /^[^가-힣A-Za-z0-9]*(?:오전|오후)[\s\d:;.,·\-]{0,8}[^가-힣A-Za-z0-9]*$/;
   const nameOf = (s) => s.replace(/^[^가-힣A-Za-z0-9(]+|[^가-힣A-Za-z0-9)]+$/g, '').replace(/\s+/g, ' ').trim();
   const signOf = (l, i) => (/[-−–]\s?[₩￦\\W]?\s?$/.test(l.slice(0, i)) ? 'spend' : /\+\s?[₩￦\\W]?\s?$/.test(l.slice(0, i)) ? 'income' : null);
 
@@ -30,7 +33,7 @@
   const PAYCOL = /^[^가-힣A-Za-z0-9]*(현금|자동\s?이체|계좌\s?이체|이체|(?:체크|신용)?카드|(?:현대|신한|국민|KB|삼성|롯데|하나|우리|농협|NH|비씨|BC|씨티|카카오|토스)(?:카드|페이|뱅크)?(?:\([^)\s]{0,6}\))?)[\s_、。.|]+(?=\S)/;
   const payOf = (s) => (/현금/.test(s) ? 'cash' : /이체/.test(s) ? 'bank' : s ? 'card' : '');
   function listRows(text, now) {
-    const lines = text.split('\n').map((l) => l.trim()).filter(Boolean), out = [];
+    const lines = text.split('\n').map((l) => l.trim()).filter((l) => l && !GOTAT.test(l) && !BUTTON.test(squeeze(l))), out = [];
     const DATE = /^[^\d가-힣A-Za-z]*((?:(?:20)?\d\d\s?[-./년]\s?)?\d{1,2}\s?[-./월]\s?\d{1,2}일?)(?=\D|$)/;
     const toDate = (x) => findDate(x.replace(/^(\d{1,2})\s?[-.]\s?(\d{1,2})일?$/, '$1/$2'), now);
     const loose = (l) => { const m = l.match(/^[^\d가-힣A-Za-z]*(\d{2})\s?[:;·~]?\s?(\d{2})(?=\s+\S)/); return m && { len: m[0].length, d: toDate(m[1] + '/' + m[2]), colon: /[:;]/.test(m[0]) }; };
@@ -91,20 +94,24 @@
   // 누적 금액과 잔액, 이름, 카드 번호는 쓰지 않는다. -> [{date, memo, amount, type, pay, cancel}] 또는 null
   const BANK = '(?:KB|NH|BC|IBK|SC|신한|국민|삼성|현대|롯데|하나|우리|농협|비씨|씨티|기업|카카오|토스|케이|새마을|신협|수협|우체국|부산|대구|광주|전북|경남|제주)';
   const MARK = /[[(|{]?\s*(?:국제|국외|W\S{0,3}|\S{2,4})\s?발\s?신\s?[\])|}]?/, SMSHEAD = new RegExp(`^[^가-힣A-Za-z0-9]*${BANK}[^\\n]{0,24}?(?:승\\s?인|취\\s?소|사\\s?용|출\\s?금|입\\s?금|결\\s?제|이\\s?체|\\(?\\d{4}\\)?)`, 'i');
-  const WON = /(?<![\d*.,-])(\d{1,3}(?:\s?[,.]\s?\d{3})+|\d{2,8})\s?원/;
+  const WON = /(?<![\d*.,-])(\d{1,3}(?:\s?[,.]\s?\d{3})+|\d{2,8})(?:\s?원|[8¢&]?\s{0,2}(?=체크|신용|일시불))/; // "원"을 못 읽거나 8로 읽어도 뒤의 말로 안다
   function smsRows(text, now) {
     const lines = text.split('\n').map((l) => l.trim()
-      .replace(/\s*(?:오전|오후)\s?\d{1,2}\s?[:.]\s?\d{2}\s*$/, '').replace(/^(?:오전|오후)\s?\d{1,2}\s?[:.]\s?\d{2}\s+/, '').trim()).filter((l) => l && !/^\d{1,2}:\d{2}$/.test(l));
+      .replace(/\s*(?:오전|오후)\s?(?:\d{1,2}\s?[:;.]\s?\d{2}|\d{3,4})\s*$/, '').replace(/^(?:오전|오후)\s?\d{1,2}\s?[:.]\s?\d{2}\s+/, '').trim()).filter((l) => l && !/^\d{1,2}:\d{2}$/.test(l) && !GOTAT.test(l));
     const marks = lines.filter((l) => MARK.test(l) && l.search(MARK) < 4).length, heads = lines.filter((l) => SMSHEAD.test(l)).length;
     if (!marks && !heads) return null;
     const msgs = []; let cur = [], day = null, ends = false;
     const flush = () => { if (cur.length) msgs.push({ lines: cur, day }); cur = []; ends = false; };
     for (let l of lines) {
       // 문자 사이의 날짜 표시
-      const sep = /^\D{0,3}20\d\d\s?[년.]\s?\d{1,2}\s?[월.]\s?\d{1,2}\s?[일.]?\s*\(?(?:[월화수목금토일](?:요일)?)?\)?\D{0,3}$/.test(l) && findDate(l, now);
+      const sep = /^\D{0,3}(?:20\d\d\s?[년.]\s?\d{1,2}\s?[월.]\s?\d{1,2}\s?[일.]?\s*\(?(?:[월화수목금토일](?:요일)?)?\)?|\d{1,2}\s?월\s?\d{1,2}\s?일\s*[월화수목금토일]\s?요일)\D{0,3}$/.test(l) && findDate(l, now);
       if (sep) { flush(); day = sep; continue; }
+      // 버튼이 나오면 그 문자의 내용은 끝났다. 발신번호 표시는 새 문자의 시작이다
+      if (/확인된\s?발신/.test(l) && !MARK.test(l)) { flush(); continue; }
+      if (BUTTON.test(squeeze(l)) && !WON.test(l) && !(l.match(MARK)?.index < 4)) { if (cur.some((x) => WON.test(x))) ends = 'button'; continue; }
+      if (ends === 'button' && WON.test(l) && /체크|신용|일시불|할부|승인/.test(l)) flush();
       const m = l.match(MARK);
-      if (m && m.index < 4) { flush(); l = l.slice(m.index + m[0].length).trim(); if (!l) continue; }
+      if (m && m.index < 4) { flush(); l = l.slice(m.index + m[0].length).trim(); if (!l || BUTTON.test(squeeze(l))) continue; }
       else if (SMSHEAD.test(l) && cur.some((x) => WON.test(x))) flush();
       if (ends) continue;
       cur.push(l);
@@ -115,7 +122,7 @@
     const out = [];
     for (const { lines: ls, day: d0 } of msgs) {
       const all = ls.join('\n'), t = squeeze(all);
-      if (!/승인|취소|사용|출금|입금|결제|이체|일시불|할부/.test(t) || /결제\s?예정|결제일|청구|인증번호|명세서|이벤트|\(광고\)|납부하실/.test(t)) continue;
+      if (!/승인|취소|사용|출금|입금|결제|이체|일시불|할부|체크|신용/.test(t) || /결제\s?예정|결제일|청구|인증번호|명세서|이벤트|\(광고\)|납부하실/.test(t)) continue;
       let s = all.replace(/(?:누\s?적|잔\s?액|한\s?도|이용\s?가능)\D{0,8}[\d,.\s]+원?/g, '\n');
       const won = s.match(WON), abroad = !won && /(?:USD|US\$|JPY|EUR|CNY|GBP)\s?[\d.,]+/i.test(s), amount = won ? +won[1].replace(/\D/g, '') : 0;
       if (!won && !abroad) continue;
@@ -129,7 +136,7 @@
         .replace(/(?:^|\s)일시불|(?:^|\s)사용처[:：]?/g, ' ').replace(/^\D{0,2}\d{1,2}[:;]\d{2}\D{0,2}$/, '')).map(nameOf).filter((l) => /[가-힣A-Za-z]{2}|[가-힣]/.test(l) && !AD.test(l));
       const after = when ? clean(s.slice(when.index + when[0].length)) : [], rest = clean(when ? s.slice(0, when.index) : s);
       // 말풍선 폭 때문에 가게 이름이 두 줄로 나뉜 것을 잇는다
-      const memo = (after.length ? after.slice(0, 2) : rest.slice(-1)).join('').replace(/\s(?:사용|승인|결제)$/, '');
+      const memo = (after.length ? after.slice(0, 2).filter((x, i) => !i || /[가-힣]/.test(x) || /[A-Za-z]{4}/.test(x)) : rest.slice(-1)).join('').replace(/\s(?:사용|승인|결제)$/, '');
       out.push({ date, dated: !!date, cat0: '', memo: memo.slice(0, 40), amount, type: income ? 'income' : 'spend', pay: income ? '' : card ? 'card' : 'bank', cancel });
     }
     return out.length ? out : null;
@@ -142,6 +149,32 @@
       if (hit) { hit.voided = true; gone.add(c); }
     }
     return rows.filter((r) => !gone.has(r) && !(r.cancel && r.over));
+  }
+
+  // 두 번 읽은 것 가운데 한 번만 문자로 알아봤으면 그쪽만 쓴다. 금액은 다른 쪽 글자에도 있으면 맞는 것으로 본다
+  function smsPair(t1, t2, now = new Date()) {
+    const a = smsRows(t2, now) || [], b = smsRows(t1, now) || [];
+    if (!a.length && !b.length || Math.max(a.length, b.length) < 2 && !(a.length && b.length)) return null;
+    const han = (x) => (x.match(/[가-힣]/g) || []).length, name = (x, y) => (han(y) > han(x) || (!x && y) ? y : x);
+    if (a.length === b.length && a.every((r, k) => r.amount === b[k].amount)) return a.map((r, k) => ({ ...r, memo: name(r.memo, b[k].memo), date: r.date || b[k].date, unsure: false, alt: 0 }));
+    if (a.length === b.length) return crossCheck(a, b);
+    const [rows, mine, other] = a.length > b.length ? [a, b, t1] : [b, a, t2], seen = (n) => n && new RegExp(`(?<![\\d,.])${n.toLocaleString('en-US').replace(/,/g, '\\s?[,.]\\s?')}(?!\\s?[,.]\\s?\\d)`).test(other);
+    return rows.map((r) => ({ ...r, memo: name(r.memo, mine.find((x) => x.amount === r.amount && sameDay(x.date, r.date))?.memo || ''), unsure: !seen(r.amount), alt: 0 }));
+  }
+
+  // 카드 문자에서 결제 시각 줄과 그 아래 버튼 사이가 가게 이름이다. 줄의 자리(bbox)로 그 칸을 찾는다
+  // lines: [{text, bbox:{x0,y0,x1,y1}}] -> [{date, amount, box}]
+  function nameSpots(lines, now = new Date()) {
+    const out = [];
+    lines.forEach((l, i) => {
+      const m = l.text.match(/(\d{1,2})\s?[/.]\s?(\d{1,2})\s+\d{1,2}\s?[:;]\s?\d{2}\s*$/); if (!m) return;
+      const k = lines.slice(i + 1, i + 5).find((x) => BUTTON.test(squeeze(x.text))); if (!k) return;
+      const h = l.bbox.y1 - l.bbox.y0, top = l.bbox.y1 + h * .55, left = Math.min(...lines.slice(Math.max(0, i - 4), i).map((x) => x.bbox.x0), k.bbox.x0);
+      const bottom = k.bbox.y0 - h * .9; if (bottom - top < h * .9) return;
+      const won = lines.slice(Math.max(0, i - 5), i).map((x) => x.text.match(WON)).filter(Boolean).pop(); if (!won) return;
+      out.push({ date: findDate(`${m[1]}/${m[2]}`, now), amount: +won[1].replace(/\D/g, ''), box: { left: Math.max(0, Math.round(left - h * .4)), top: Math.round(top), width: Math.round(l.bbox.x1 - left + h * .8), height: Math.round(bottom - top) } });
+    });
+    return out;
   }
 
   // 영수증에만 나오는 말
@@ -468,6 +501,7 @@
   }
 
   function findStore(lines) {
+    lines = lines.filter((l) => !BUTTON.test(squeeze(l)) && !GOTAT.test(l));
     const tidy = (s) => s.replace(/^[^가-힣A-Za-z0-9]+|[^가-힣A-Za-z0-9)]+$/g, '').replace(/\s?(?:에서)?\s?(?:사용|승인|결제)$/, '').trim().slice(0, 40);
     const good = (s) => (s.match(/[가-힣]/g) || []).length >= 2 || /[A-Za-z]{3}/.test(s);
     for (const l of lines) { const m = l.match(/(?:상호명?|가맹점명?|매장명|점포명|사용처|이용처)\s*[:：]?\s+(.+)/); if (m && good(m[1])) return tidy(m[1]); }
@@ -509,5 +543,5 @@
       cancelled: /승인취소|취소승인|결제취소|환불|거래취소/.test(t),
     };
   }
-  Object.assign(root, { favRows, joinFavs, smsRows, settleSms, markMaybe, parseReceipt, parseRows, crossCheck, joinPhotos, mergeDays, findDups, reconcile, markSaved, listNote });
+  Object.assign(root, { favRows, joinFavs, smsRows, smsPair, nameSpots, nameOf, settleSms, markMaybe, parseReceipt, parseRows, crossCheck, joinPhotos, mergeDays, findDups, reconcile, markSaved, listNote });
 })(typeof window === 'undefined' ? module.exports : window);

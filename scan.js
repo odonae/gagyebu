@@ -75,14 +75,26 @@
     worker = made; step('글자를 읽는 중', .3);
     await made.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
     const text = (await made.recognize(pic)).data.text, got = parseRows(text, new Date());
-    if (!got.rows.length || mine !== job) return { text, got };
+    if (!got.rows.length && !smsRows(text, new Date()) || mine !== job) return { text, got };
     // 여러 건이면 한글만 읽는 설정과 다른 크기로 한 번 더 읽어 맞춰 본다. 목록 화면은 이쪽이 더 정확하다
     step('금액을 한 번 더 확인하는 중', .9);
     await made.reinitialize('kor', 1);
     await made.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
-    const small = document.createElement('canvas'); small.width = Math.round(pic.width * .75); small.height = Math.round(pic.height * .75);
-    const sg = small.getContext('2d'); sg.imageSmoothingQuality = 'high'; sg.drawImage(pic, 0, 0, small.width, small.height);
-    const again = parseRows((await made.recognize(small)).data.text, new Date());
+    const sized = (k) => { const c = document.createElement('canvas'); c.width = Math.round(pic.width * k); c.height = Math.round(pic.height * k); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(pic, 0, 0, c.width, c.height); return c; };
+    const small = sized(.75), two = (await made.recognize(small, {}, { text: true, blocks: true })).data, text2 = two.text, again = parseRows(text2, new Date());
+    const pair = (got.sms || again.sms || !got.rows.length) && smsPair(text, text2, new Date());
+    if (pair && mine === job) {
+      // 카드 문자의 짧은 가게 이름은 두 줄로 잘못 나뉘기 쉬워, 그 줄만 잘라 한 줄로 다시 읽는다
+      const spots = nameSpots((two.blocks || []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines)).map((l) => ({ text: l.text.trim(), bbox: l.bbox })), new Date());
+      if (spots.length) await made.setParameters({ tessedit_pageseg_mode: '7' });
+      for (const { date, amount, box: a } of spots) {
+        const r = pair.find((x) => !x.named && x.amount === amount && x.date && date && +x.date === +date); if (!r || mine !== job) continue;
+        const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = a.width + 40; c.height = a.height + 40; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(small, a.left, a.top, a.width, a.height, 20, 20, a.width, a.height);
+        const name = nameOf((await made.recognize(c)).data.text); if (/[가-힣]{2}|[A-Za-z]{3}/.test(name)) { r.memo = name.slice(0, 40); r.named = true; }
+      }
+    }
+    if (pair?.length >= 2) return { text, got: { kind: 'list', sms: true, auto: true, rows: pair, totals: [] } };
+    if (!got.rows.length) return { text, got, one: pair?.[0] };
     if (!!again.days !== !!got.days && again.kind === 'list') { got.days = false; Object.assign(got, again); got.rows = crossCheck(got.rows, []); }
     else if (again.days) { got.rows = crossCheck(again.rows, got.rows); got.totals = [...again.totals, ...got.totals]; }
     else if (again.kind === got.kind) { got.rows = crossCheck(again.rows, got.rows); got.totals = again.totals?.length ? again.totals : got.totals; } else got.rows = crossCheck(got.rows, []);
@@ -257,6 +269,8 @@
     gagyebuNew({ t: r.type, a: r.amount, d, m: r.store, p: r.pay, src: r.text }, x);
   }
 
+  // 문자가 한 통이면 두 번 읽은 것 중 나은 이름을 쓴다
+  const oneOf = ({ one }) => (one?.memo ? { store: one.memo, ...(one.amount && !one.unsure ? { amount: one.amount, sure: true } : {}), ...(one.date ? { date: one.date } : {}) } : {});
   // 사진 여러 장을 차례로 읽어 한 목록으로 잇는다
   async function readMany(files) {
     const mine = ++job, parts = [], totals = [], days = []; let failed = 0, r0 = null; $('scan').disabled = true; box.hidden = false; say('');
@@ -271,7 +285,7 @@
         if (out.got.days) { days.push(out.got); continue; }
         totals.push(...(out.got.auto && out.got.totals || []));
         if (out.got.auto) parts.push(out.got.rows.map((x) => ({ ...x, src: i, date: x.date || (out.got.kind === 'items' ? r.date : null), pay: out.got.kind === 'items' ? r.pay : x.pay })));
-        else if (r.amount) parts.push([{ src: i, date: r.date, cat0: '', memo: r.store, amount: r.amount, type: r.type, pay: r.pay, unsure: !r.sure, alt: 0, cancel: r.cancelled }]);
+        else if (Object.assign(r, oneOf(out)).amount) parts.push([{ src: i, date: r.date, cat0: '', memo: r.store, amount: r.amount, type: r.type, pay: r.pay, unsure: !r.sure, alt: 0, cancel: r.cancelled }]);
         else failed++;
       }
       const m = days.length ? mergeDays(days, Gagyebu.iso, lastDay) : { rows: [], totals: [], folded: [] }; totals.unshift(...m.totals);
@@ -322,7 +336,7 @@
       const out = await read(f, mine);
       if (mine !== job || !out) return;
       const { text, got } = out;
-      const r = parseReceipt(text, new Date());
+      const r = Object.assign(parseReceipt(text, new Date()), oneOf(out));
       if (got.auto) showList(got, r, f);
       else if (!r.amount && !r.date && !r.store) say('글자를 읽지 못했습니다. 밝은 곳에서 영수증이 화면에 가득 차게 다시 찍어 주세요.');
       else show(r, f, got);
