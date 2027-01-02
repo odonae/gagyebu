@@ -6,12 +6,46 @@
     save: ['예금·적금', '투자', '기타'],
     income: ['급여', '용돈', '환급·이자', '기타'],
   };
+  // 사용자가 항목과 결제 수단을 고칠 수 있다. CATS와 PAY는 지금 쓰는 이름이고, 처음 이름과의 짝을 NOW/BASE에 둔다
+  const FIRST = JSON.parse(JSON.stringify(CATS)), PAY0 = { card: '카드', cash: '현금', bank: '계좌이체' }, PAY = { ...PAY0 };
+  let NOW = {}, BASE = {}, OWN = {};
+  // cats: {spend:[{n:지금 이름, k:처음 이름 또는 ''}], ...}, pays: [{id, n}]. 없으면 처음 목록
+  function setLists(cats, pays) {
+    for (const t in FIRST) {
+      const own = Array.isArray(cats?.[t]) ? cats[t].filter((x) => x && typeof x.n === 'string' && x.n.trim() && x.n !== '기타') : null;
+      const l = own || FIRST[t].filter((n) => n !== '기타').map((n) => ({ n, k: n }));
+      CATS[t].splice(0, CATS[t].length, ...new Set(l.map((x) => x.n)), '기타');
+      NOW[t] = Object.fromEntries(l.filter((x) => x.k).map((x) => [x.k, x.n])); BASE[t] = Object.fromEntries(l.map((x) => [x.n, x.k || '']));
+      OWN[t] = l.filter((x) => x.n !== x.k).map((x) => x.n).sort((a, b) => b.length - a.length);
+    }
+    for (const k in PAY) delete PAY[k];
+    Object.assign(PAY, Array.isArray(pays) ? Object.fromEntries(pays.filter((x) => x && x.id && x.n).map((x) => [x.id, x.n])) : PAY0);
+  }
+  const nowCat = (t, k) => (k === '기타' ? k : NOW[t][k] || '기타'), baseCat = (t, n) => (n in BASE[t] ? BASE[t][n] : n);
+  // 사용자가 만든 항목의 이름이 문장에 들어 있으면 그 항목
+  const flat = (s) => (s || '').replace(/[\s·,.!?]/g, '');
+  const ownCat = (t, s) => OWN[t].find((n) => flat(s).includes(flat(n)) && flat(n).length > 1) || OWN[t].find((n) => n.includes('·') && n.split('·').some((w) => flat(w).length > 1 && flat(s).includes(flat(w)))) || '';
+  setLists();
+  // 사용자가 만든 결제 수단. 말할 때는 이름으로, 카드 문자(msg)에서는 카드사 이름이나 이름에 적은 카드 끝 번호로 찾는다
+  function ownPay(s, msg) {
+    const t = flat(s).replace(/비씨/g, 'BC').toLowerCase(), list = Object.entries(PAY).filter(([id, n]) => PAY0[id] !== n).sort((a, b) => b[1].length - a[1].length), KIND = /(?:체크|신용)?(?:카드|페이|은행|뱅크|통장|현금|이체|머니|상품권)$/;
+    if (msg) for (const [id, n] of list) { const d = n.match(/\d{3,4}/); if (d && new RegExp(`(?<!\\d)${d[0]}(?!\\d)`).test(s)) return id; }
+    for (const [id, n] of list) {
+      const full = flat(n).replace(/비씨/g, 'BC').toLowerCase().replace(/\(?\d{3,4}\)?$/, ''), stem = full.replace(KIND, ''), esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (msg) { if (!/\d{3,4}/.test(n) && stem.length > 1 && t.includes(stem)) return id; continue; }
+      if (full.length > 1 && new RegExp(esc(full) + (stem !== full ? '(?!값|대금|지갑|영수증)' : '(?:으로|로|에서|카드|결제)')).test(t)) return id;
+      if (stem.length > 1 && /카드$/.test(full) && new RegExp(esc(stem) + '(?:체크|신용)?카드(?!값|대금|지갑|영수증)').test(t)) return id;
+    }
+    return '';
+  }
+  const ro = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 && c % 28 !== 8 ? '으로' : '로'; };
+  const okPay = (id) => (id in PAY ? id : '');
   const WORDS = {
     spend: [
       ['카페·간식', /커피|카페|아메리카노|라떼|스타벅스|메가|컴포즈|이디야|투썸|간식|디저트|케이크|케익|빵|아이스크림|음료|버블티|과자|초콜릿/],
       ['경조사·선물', /축의|부의|조의|선물|결혼식|장례|돌잔치|세뱃돈|생일|기부|헌금|후원|굿네이버스|유니세프/],
       ['의료', /병원|약국|약값|치과|한의원|안과|피부과|내과|진료|영양제|건강검진/],
-      ['교통', /택시|버스|지하철|교통|기차|ktx|srt|주유|기름값|자동차세|자동차검사|과태료|주차|톨비|통행료|하이패스|항공|비행기|따릉이/i],
+      ['교통', /택시|버스|지하철|교통|기차|ktx|srt|주유|기름값|자동차세|자동차검사|과태료|주차|톨비|통행료|하이패스|항공|비행기|따릉이|전기차|충전소/i],
       ['주거·통신', /월세|전세|관리비|전기세|전기요금|수도|가스비|가스요금|통신비|휴대폰 ?요금|핸드폰 ?요금|인터넷|대출|보험/],
       ['교육', /학원|등록금|수강|강의|교재|문제집|학비|책값|서점|응시료/],
       ['문화·여가', /영화|공연|콘서트|넷플릭스|유튜브|멜론|게임|노래방|여행|숙소|호텔|헬스|운동|전시|책|구독|피시방|pc방/i],
@@ -125,20 +159,23 @@
     if (/이자/.test(s) && SOFT.test(s)) return 'spend';
     if (SAVE_N.test(s)) return 'save';
     if (SOFT.test(s)) return 'spend';
+    if (ownCat('spend', s) && !ownCat('income', s)) return 'spend';
     if (INC_N.test(s)) return 'income';
     if (WORDS.spend.some(([, re]) => re.test(s))) return 'spend';
-    return null;
+    return ownCat('spend', s) ? 'spend' : null;
   }
 
   function catOf(type, s) {
     if (!type) return '기타';
+    const own = ownCat(type, s); if (own) return own;
     const hit = WORDS[type].find(([, re]) => re.test(s));
-    return hit ? hit[0] : type === 'save' ? '예금·적금' : '기타';
+    return nowCat(type, hit ? hit[0] : type === 'save' ? '예금·적금' : '기타');
   }
 
   const VERB = /(썼|썻|쓴|씀|샀|결제|먹었|먹음|마셨|지출|구매했|구입|긁|주문했|시켰|받았|받음|들어왔|들어옴|들어갔|벌었|입금|저축했|저축함|저축하|저금했|모았|투자했|냈|줬|보냈|나갔|탔|충전했|지불|계산했|이체|송금했|넣었|부었|했어|했다|했음|했습|했고|했지|생겼|들었|봤|됐)/;
   // 결제 수단. "카드값", "현금영수증", "카드지갑"은 결제 수단이 아니다.
-  function payOf(s) {
+  function payOf(s) { return ownPay(s) || okPay(payKind(s)); }
+  function payKind(s) {
     const t = s.replace(/[.!?~,]/g, ' ');
     if (/(?:^|\s)\S*(?:카드|페이)(?:로|으로)(?=\s|$)|(?:^|\s)\S*카드\s?(?:결제|긁)|(?:^|\s)(?:신용|체크)?카드(?=\s|$)/.test(t)) return 'card';
     if (/(?:^|\s)현금(?:으로)?(?=\s|$|결제)/.test(t)) return 'cash';
@@ -146,8 +183,15 @@
     return '';
   }
   const batchim = (c) => { const n = c.charCodeAt(0) - 0xac00; return n >= 0 && n < 11172 && n % 28 > 0; };
+  function sansPay(s) {
+    const id = ownPay(s), n = id && PAY[id].replace(/\s?\(?\d{3,4}\)?$/, ''); if (n) s = s.replace(new RegExp(`(^|\\s)${n.split('').filter((c) => c !== ' ').map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s?')}(?:으로|로|에서)?(?=\\s|$)`), '$1');
+    return s;
+  }
   function memoOf(s) {
-    const w = s.replace(/[.!?~,]+/g, ' ').split(/\s+/).filter((t) => t && !/^(?:(?:신용|체크)?카드(?:로)?|현금(?:으로)?)$/.test(t) && !VERB.test(t) && !/^(을|를|이|가|에|은|는|으로|로|총|약|한|정도|나|내가|나는|그리고|또|돈|돈을)$/.test(t));
+    // 내가 만든 결제 수단의 이름은 메모에 남기지 않는다
+    s = sansPay(s);
+    s = s.replace(/(^|\s)날짜(?:로|에)(?=\s|$)/g, '$1').replace(/([가-힣]{2}(?:비|값|료|세|금))(?:이?야|이?에요|예요|입니다)(?=[\s.!]*$)/, '$1');
+    const w = s.replace(/[.!?~,]+/g, ' ').split(/\s+/).filter((t) => t && !/^(?:(?:신용|체크)?카드(?:로)?|현금(?:으로)?)$/.test(t) && !VERB.test(t) && !/^(을|를|이|가|에|은|는|으로|로|총|약|한|정도|나|내가|나는|그리고|또|돈|돈을|이야|이에요|예요|입니다)$/.test(t));
     if (!w.length) return '';
     let t = w[w.length - 1].replace(/^(월급|용돈|이자|보너스|급여)[이가]$/, '$1').replace(/(에서|으로|한테)$/, '');
     const c = t.slice(-1), p = t.slice(-2, -1);
@@ -186,12 +230,12 @@
     }
     for (let i = out.length - 1; i >= 0; i--) {
       const e = out[i];
-      e.type = typeOf(e.src);
+      e.type = typeOf(sansPay(e.src));
       e.pay = payOf(e.src) || (out[i + 1] && !VERB.test(e.src) ? out[i + 1].pay : '');
       // "커피 4500원이랑 점심 9000원 썼어": 동사 없는 앞 항목은 뒤 항목의 분류를 따른다
       if (!e.type && out[i + 1] && !NOT_DONE.test(e.src)) e.type = out[i + 1].type;
     }
-    return out.map((e) => ({ type: e.type, amount: e.amount, date: e.date || iso(now), cat: catOf(e.type, e.src), memo: memoOf(e.memoSrc), pay: e.type === 'spend' ? e.pay : '', src: e.src }));
+    return out.map((e) => ({ type: e.type, amount: e.amount, date: e.date || iso(now), cat: catOf(e.type, sansPay(e.src)), memo: memoOf(e.memoSrc), pay: e.type === 'spend' ? e.pay : '', src: e.src }));
   }
 
   // 사진 내용을 보완하는 말. 말에 나온 것만 채우고 나머지는 null로 둔다.
@@ -218,7 +262,7 @@
     o.type = (order && KIND[order[1]]) || typeOf(s) || (/적금|예금|저축|저금|청약/.test(s) ? 'save' : null); o.pay = payOf(s);
     const t = o.type || type, names = CATS[t].flatMap((c) => c.split('·').filter((w) => w.length > 1).map((w) => [w, c]));
     const said = names.find(([w]) => s.includes(w)), guess = catOf(t, s);
-    o.cat = said ? said[1] : guess !== '기타' && WORDS[t].some(([, re]) => re.test(s)) ? guess : null;
+    o.cat = said ? said[1] : guess !== '기타' && (ownCat(t, s) || WORDS[t].some(([, re]) => re.test(s))) ? guess : null;
     const only = new RegExp(`^(?:${names.map(([w]) => w).join('|')})비?(로|으로|야|이야)?$`);
     const left = s.split(/\s+/).filter((w) => w && !FILL.test(w) && !/^계좌이체/.test(w));
     // "교통비로"처럼 항목을 바꾸라는 말은 메모에 넣지 않는다
@@ -331,11 +375,11 @@
     const until = live ? today : b, len = diff(a, b) + 1, gone = diff(a, until) + 1, now = inside(month, until), first = spend.reduce((m, e) => (e.d < m ? e.d : m), '9999');
     // 기록을 시작한 달처럼 앞부분이 빈 달은 비교에 쓰지 않는다
     const past = [1, 2, 3].map((n) => prev(month, n)).filter((p) => { const [x] = periodRange(p, start); return first <= addDays(x, 4) && inside(p).length >= 5; }).map((p) => { const [x, z] = periodRange(p, start), u = live ? addDays(x, gone - 1) : z; return inside(p, u); });
-    const SKIP = ['의료', '경조사·선물', '교육'], flat = (s) => (s || '').replace(/[\s\d\-.]/g, '');
-    const isFixed = (e) => e.c === '주거·통신' || /^efix/.test(e.id) || /보험|월세|관리비|통신비|대출|회비|정기결제/.test(e.m || ''), old = new Set(past.flat().map((e) => flat(e.m)));
-    const isOnce = (e) => e.a >= 100000 && ['쇼핑', '생활', '문화·여가', '기타', '교통'].includes(e.c) && !old.has(flat(e.m));
-    const sum = (xs) => xs.reduce((n, e) => n + e.a, 0), ids = (xs) => xs.map((e) => e.id), fixed = now.filter(isFixed), once = now.filter((e) => !isFixed(e) && !SKIP.includes(e.c) && isOnce(e));
-    const use = now.filter((e) => !isFixed(e) && !SKIP.includes(e.c) && !isOnce(e)), cats = [...new Set(use.map((e) => e.c))], found = [], won100 = (n) => Math.round(n / 100) * 100;
+    const B = (e) => baseCat('spend', e.c), SKIP = ['의료', '경조사·선물', '교육'], flat = (s) => (s || '').replace(/[\s\d\-.]/g, '');
+    const isFixed = (e) => B(e) === '주거·통신' || /^efix/.test(e.id) || /보험|월세|관리비|통신비|대출|회비|정기결제/.test(e.m || ''), old = new Set(past.flat().map((e) => flat(e.m)));
+    const isOnce = (e) => e.a >= 100000 && ['쇼핑', '생활', '문화·여가', '기타', '교통', ''].includes(B(e)) && !old.has(flat(e.m));
+    const sum = (xs) => xs.reduce((n, e) => n + e.a, 0), ids = (xs) => xs.map((e) => e.id), fixed = now.filter(isFixed), once = now.filter((e) => !isFixed(e) && !SKIP.includes(B(e)) && isOnce(e));
+    const use = now.filter((e) => !isFixed(e) && !SKIP.includes(B(e)) && !isOnce(e)), cats = [...new Set(use.map((e) => e.c))], found = [], won100 = (n) => Math.round(n / 100) * 100;
     for (const c of cats) {
       const xs = use.filter((e) => e.c === c), n = sum(xs), limit = budgets[c];
       if (past.length) { const was = Math.round(sum(past.flat().filter((e) => e.c === c && !isFixed(e))) / past.length), up = n - was; if (up >= 10000 && up >= was * .2) found.push({ kind: 'up', cat: c, name: c, now: n, was, save: won100(up), ids: ids(xs) }); }
@@ -344,8 +388,8 @@
     // 한 번은 적지만 자주 써서 모인 돈
     const often = (name, xs, min, cat) => { if (xs.length >= min && sum(xs) >= 20000) { const one = sum(xs) / xs.length, k = Math.max(1, Math.round(xs.length / 4)); found.push({ kind: 'often', cat, name, now: sum(xs), n: xs.length, less: k, save: won100(one * k), ids: ids(xs) }); } };
     const small = use.filter((e) => e.a <= 30000);
-    for (const c of ['카페·간식', '쇼핑', '생활', '문화·여가']) often(c, small.filter((e) => e.c === c), 6, c);
-    often('택시', small.filter((e) => /택시/.test(e.m || '')), 4, '교통'); often('배달', small.filter((e) => /배달|배민|요기요|쿠팡이츠|치킨|피자/.test(e.m || '')), 4, '식비');
+    for (const c of ['카페·간식', '쇼핑', '생활', '문화·여가'].map((k) => NOW.spend[k]).filter(Boolean)) often(c, small.filter((e) => e.c === c), 6, c);
+    often('택시', small.filter((e) => /택시/.test(e.m || '')), 4, nowCat('spend', '교통')); often('배달', small.filter((e) => /배달|배민|요기요|쿠팡이츠|치킨|피자/.test(e.m || '')), 4, nowCat('spend', '식비'));
     // 비교할 달이 없으면 많이 쓴 항목을 알려 준다
     if (!past.length) for (const c of cats) { const xs = use.filter((e) => e.c === c); if (c !== '기타' && sum(xs) >= 30000) found.push({ kind: 'big', cat: c, name: c, now: sum(xs), n: xs.length, save: won100(sum(xs) * .1), ids: ids(xs) }); }
     // 같은 항목은 한 가지만. 늘어난 것과 예산을 먼저, 많이 줄일 수 있는 것부터
@@ -375,5 +419,5 @@
     if (hit) taken.add(hit.id);
     return hit || null;
   }
-  root.Gagyebu = { findPlan, findSame, findCuts, isSaving, parseNote, parsePick, parseFind, dueDates, prevRange, addDays, parseText, catOf, CATS, iso, periodOf, periodRange, START_DAY };
+  root.Gagyebu = { findPlan, findSame, findCuts, isSaving, parseNote, parsePick, parseFind, dueDates, prevRange, addDays, parseText, catOf, CATS, PAY, setLists, nowCat, ownCat, ownPay, okPay, ro, iso, periodOf, periodRange, START_DAY };
 })(typeof window === 'undefined' ? module.exports : window);

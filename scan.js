@@ -104,7 +104,7 @@
   // 사진 내용에 말로 보태기. 말에 나온 것만 바꾸고, 무엇이 바뀌었는지 보여 준다.
   let pending = null;
   function noteBox() {
-    const el = document.createElement('div'), F = window.gagyebuForm, PAY = { card: '카드', cash: '현금', bank: '계좌이체' }, T = { spend: '지출', save: '저축', income: '수입' };
+    const el = document.createElement('div'), F = window.gagyebuForm, PAY = Gagyebu.PAY, T = { spend: '지출', save: '저축', income: '수입' };
     el.className = 'say2';
     el.innerHTML = '<p>사진에 없는 내용은 말로 보태세요.</p><div class="in2"><input id="note2" autocomplete="off" aria-label="사진 내용에 보탤 말" placeholder="예: 친구랑 저녁, 현금으로"><button type="button">반영</button></div><div class="got" role="status" hidden></div>';
     const [, line, got] = el.children, [input, go] = line.children;
@@ -160,7 +160,7 @@
     got.rows.forEach((x) => { x.date ||= r.date; }); markSaved(got.rows.filter((x) => !x.cancel && !x.voided), gagyebuOn, Gagyebu.iso); markMaybe(got.rows, gagyebuOn, Gagyebu.iso);
     let rows = got.rows.map((x) => {
       const t0 = one ? 'spend' : clue(x) || base, t = !one && t0 === 'spend' && Gagyebu.isSaving(x.cat0 + ' ' + x.memo) ? 'save' : t0, d = Gagyebu.iso(x.date || r.date || new Date()), { dup, over } = x;
-      return { on: !dup && !over && !x.cancel && !x.voided, cancel: x.cancel, voided: x.voided, dup, over, maybe: one ? '' : x.maybe, near: x.near, guess: x.guess, noDate: !x.date && !r.date, t, a: x.amount, d, c: one && Gagyebu.catOf(t, x.memo) === '기타' ? Gagyebu.catOf(t, r.store) : Gagyebu.catOf(t, x.cat0 + ' ' + x.memo), m: x.memo, cat0: x.cat0, p: t === 'spend' ? x.pay || (one ? r.pay : '') : '', unsure: x.unsure, alt: x.alt };
+      return { on: !dup && !over && !x.cancel && !x.voided, cancel: x.cancel, voided: x.voided, dup, over, maybe: one ? '' : x.maybe, near: x.near, guess: x.guess, noDate: !x.date && !r.date, t, a: x.amount, d, c: one && Gagyebu.catOf(t, x.memo) === '기타' ? Gagyebu.catOf(t, r.store) : Gagyebu.catOf(t, x.cat0 + ' ' + x.memo), m: x.memo, cat0: x.cat0, p: t === 'spend' ? Gagyebu.okPay(x.pay || (one ? r.pay : '')) : '', unsure: x.unsure, alt: x.alt };
     });
     many.innerHTML = '<h2 id="manyh" tabindex="-1" autofocus>사진으로 입력</h2><div class="pics"></div><p class="sum2"></p><p class="tot2"></p><button type="button" class="dup2"></button><button type="button" class="on2">체크가 꺼진 내역도 모두 체크</button><ul></ul><div class="all2"><p>모두 한꺼번에 바꾸기</p><div class="seg"></div><label class="day2">날짜 모두 바꾸기<input type="date"></label></div><div class="say2"><p>말로 바꿀 수도 있습니다.</p><div class="in2"><input autocomplete="off" aria-label="목록을 바꿀 말" placeholder="예: 모두 수입으로"><button type="button">반영</button></div><div class="got" role="status" hidden></div></div><div class="rows2"></div><p class="err2" role="alert" hidden></p><div class="acts"><button type="button">취소</button><button type="button" class="main"></button></div>';
     const q = (s) => many.querySelector(s), pics = q('.pics');
@@ -214,6 +214,7 @@
         a.oninput = () => { const n = a.value.replace(/\D/g, '').slice(0, 13); a.value = n ? (+n).toLocaleString('ko-KR') : ''; x.a = +n; count(); };
         t.onchange = () => { x.t = t.value; x.c = Gagyebu.catOf(x.t, x.cat0 + ' ' + x.m); if (x.t !== 'spend') x.p = ''; paint(); q('.rows2').children[i].querySelector('select').focus(); };
         c.onchange = () => { x.c = c.value; };
+        if (x.t === 'spend') { const p = el('select', { ariaLabel: nm + '결제 수단', className: 'pay2' }, el('option', { value: '', textContent: '결제 수단 정하지 않음' }), ...Object.entries(Gagyebu.PAY).map(([k, n]) => el('option', { value: k, textContent: n, selected: k === x.p }))); p.onchange = () => { x.p = p.value; }; box2.append(p); }
         if (x.cancel || x.voided || x.unsure || x.maybe || x.near || x.dup || x.over || x.noDate || x.guess) {
           const n = el('p', { className: 'chk' }, [x.cancel && '취소 문자', x.voided && '취소된 결제', x.maybe && `중복일 수 있음: 같은 날 같은 금액의 "${x.maybe}"`, x.dup && '이미 있는 내역', x.over && '앞 사진과 겹친 내역', x.near && '같은 내역이 있습니다. 따로 쓴 돈이면 그대로 두세요', x.unsure && (x.a ? '금액 확인' : '금액을 읽지 못했습니다'), x.noDate && '날짜 확인', x.guess && '날짜는 앞 내역을 따름'].filter(Boolean).join(', '));
           if (x.alt) n.append(el('button', { type: 'button', textContent: `${won(x.alt)}으로`, onclick: () => { [x.a, x.alt] = [x.alt, x.a]; paint(); } }));

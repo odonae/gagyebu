@@ -1,7 +1,7 @@
 // 설치형 앱에만 들어가는 부분: 오프라인 실행, 설치 안내, 마이크 버튼
 {
   const $ = (i) => document.getElementById(i);
-  const VERSION = '40', DAY = '2027년 1월 2일';
+  const VERSION = '42', DAY = '2027년 1월 2일';
   if ('serviceWorker' in navigator) {
     const sw = navigator.serviceWorker, main = document.querySelector('main');
     let had = !!sw.controller, changed = false, regd;
